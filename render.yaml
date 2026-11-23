@@ -6,7 +6,7 @@ services:
     region: oregon
     buildCommand: yarn install --frozen-lockfile && yarn build
     startCommand: yarn start:prod
-    healthCheckPath: /api/v1
+    healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: NODE_ENV
