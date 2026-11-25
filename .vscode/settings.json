@@ -10,6 +10,9 @@
     },
     "test": {
       "baseURL": "https://food-app-9lqz.onrender.com/api/v1"
+    },
+    "prod": {
+      "baseURL": "https://chopbaze.onrender.com/api/v1"
     }
   }
 }

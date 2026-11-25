@@ -82,10 +82,25 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
+    const existingPhoneUser = await this.usersService.findByPhoneNumber(
+      dto.phoneNumber,
+    );
+
+    if (existingPhoneUser && existingPhoneUser.role !== dto.role) {
+      this.throwRoleMismatch(existingPhoneUser.role, dto.role);
+    }
+
     const existingUser = await this.usersService.findDuplicate(dto);
 
     if (existingUser) {
       throw new BadRequestException('User already exists');
+    }
+
+    const recently = await this.otpService.lastSentWithin(dto.phoneNumber, 60);
+    if (recently) {
+      throw new BadRequestException(
+        'Please wait before requesting another code',
+      );
     }
 
     const newUser = await this.usersService.createByPhoneNumber(
@@ -93,7 +108,7 @@ export class AuthService {
       dto,
     );
 
-    if (dto.role === 'vendor') {
+    if (dto.role === UserRole.VENDOR) {
       const shortPhone = dto.phoneNumber.slice(-4);
       const uniquePlaceholderName = `${dto.username}'s Kitchen (${shortPhone})`;
 
@@ -104,12 +119,6 @@ export class AuthService {
       });
     }
 
-    const recently = await this.otpService.lastSentWithin(dto.phoneNumber, 60);
-    if (recently)
-      throw new BadRequestException(
-        'Please wait before requesting another code',
-      );
-
     const code = await this.otpService.create(dto.phoneNumber);
     const deliveryResult = await this.otpDelivery.sendOtp(
       {
@@ -119,21 +128,13 @@ export class AuthService {
       code,
     );
 
-    // If the delivery service indicates RESPONSE mode, include the OTP
-    if (
-      deliveryResult &&
-      !Array.isArray(deliveryResult) &&
-      (deliveryResult as any).mode === 'RESPONSE'
-    ) {
-      return { message: 'OTP sent', otp: code };
-    }
-
-    return { message: 'OTP sent' };
+    return this.otpResponse('OTP sent', code, deliveryResult);
   }
 
-  async resendOtp(phoneNumber: string) {
+  async resendOtp(phoneNumber: string, expectedRole: UserRole) {
     const user = await this.usersService.findByPhoneNumber(phoneNumber);
     if (!user) throw new BadRequestException('User not found');
+    this.assertExpectedRole(user.role, expectedRole);
 
     const recently = await this.otpService.lastSentWithin(phoneNumber, 60);
     if (recently)
@@ -150,20 +151,13 @@ export class AuthService {
       code,
     );
 
-    if (
-      deliveryResult &&
-      !Array.isArray(deliveryResult) &&
-      (deliveryResult as any).mode === 'RESPONSE'
-    ) {
-      return { message: 'OTP resent', otp: code };
-    }
-
-    return { message: 'OTP resent' };
+    return this.otpResponse('OTP resent', code, deliveryResult);
   }
 
-  async sendVerificationCode(phoneNumber: string) {
+  async sendVerificationCode(phoneNumber: string, expectedRole: UserRole) {
     const user = await this.usersService.findByPhoneNumber(phoneNumber);
     if (!user) throw new BadRequestException('User not found');
+    this.assertExpectedRole(user.role, expectedRole);
 
     const recently = await this.otpService.lastSentWithin(phoneNumber, 60);
     if (recently)
@@ -180,18 +174,14 @@ export class AuthService {
       code,
     );
 
-    if (
-      deliveryResult &&
-      !Array.isArray(deliveryResult) &&
-      (deliveryResult as any).mode === 'RESPONSE'
-    ) {
-      return { message: 'Verification code sent', otp: code };
-    }
-
-    return { message: 'Verification code sent' };
+    return this.otpResponse('Verification code sent', code, deliveryResult);
   }
 
-  async verifyOtp(phoneNumber: string, code: string) {
+  async verifyOtp(phoneNumber: string, code: string, expectedRole: UserRole) {
+    const existingUser = await this.usersService.findByPhoneNumber(phoneNumber);
+    if (!existingUser) throw new BadRequestException('User not found');
+    this.assertExpectedRole(existingUser.role, expectedRole);
+
     await this.otpService.verify(phoneNumber, code);
 
     const user = await this.usersService.verifyPhoneNumber(phoneNumber);
@@ -223,15 +213,37 @@ export class AuthService {
       code,
     );
 
+    return this.otpResponse('Password reset code sent', code, deliveryResult);
+  }
+
+  private otpResponse(message: string, code: string, deliveryResult: any) {
     if (
       deliveryResult &&
       !Array.isArray(deliveryResult) &&
-      (deliveryResult as any).mode === 'RESPONSE'
+      deliveryResult.mode === 'RESPONSE'
     ) {
-      return { message: 'Password reset code sent', otp: code };
+      return { message, otp: code };
     }
 
-    return { message: 'Password reset code sent' };
+    return { message };
+  }
+
+  private assertExpectedRole(actualRole: string, expectedRole: UserRole) {
+    if (actualRole === expectedRole) return;
+    this.throwRoleMismatch(actualRole, expectedRole);
+  }
+
+  private throwRoleMismatch(actualRole: string, expectedRole: UserRole): never {
+    if (actualRole === UserRole.CONSUMER && expectedRole === UserRole.VENDOR) {
+      throw new BadRequestException(
+        'This phone number is registered as a Customer. Please log in through the Customer app or complete Vendor onboarding first.',
+      );
+    }
+
+    const roleName = actualRole[0].toUpperCase() + actualRole.slice(1);
+    throw new BadRequestException(
+      `This phone number is registered as a ${roleName}. Please use that account instead.`,
+    );
   }
 
   async resetPassword(phoneNumber: string, code: string, newPassword: string) {

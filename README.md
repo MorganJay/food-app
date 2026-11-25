@@ -60,13 +60,11 @@ $ yarn run test:cov
 
 ## OTP Delivery Configuration
 
-This application supports configuring how OTPs are delivered using the `OTP_DELIVERY_MODE` environment variable.
+OTPs are sent only through SMS and email in delivery mode. Configure `OTP_CHANNELS` with `SMS`, `EMAIL`, or both; it defaults to `SMS,EMAIL`. OTP codes are returned by the API only in `RESPONSE` mode. OTP send, resend, and verification requests must include the account `role` so the requested app role can be checked before delivery and verification.
 
-- `SMS`: send OTPs via the configured SMS provider (production behaviour).
-- `RESPONSE`: do not send SMS; return the generated OTP in API responses (default when unset).
+Set `OTP_DELIVERY_MODE=RESPONSE` to return the OTP in the response without contacting SMS/email providers. Any other mode uses the channels configured in `OTP_CHANNELS` and does not include the OTP in the API response.
 
-Set `OTP_DELIVERY_MODE=SMS` in production and leave unset or set to `RESPONSE` for development/testing.
-
+Swagger is enabled by default in every environment. Set `SWAGGER_ENABLED=false` to disable it.
 
 ## Deployment
 

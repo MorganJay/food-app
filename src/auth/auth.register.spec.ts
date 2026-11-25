@@ -1,10 +1,14 @@
 import { AuthService } from './auth.service';
+import { UserRole } from '../schemas/User.schema';
 
 describe('AuthService register', () => {
   let auth: AuthService;
+  let usersService: any;
+  let otpService: any;
+  let otpDelivery: any;
 
   beforeEach(() => {
-    const usersService: any = {
+    usersService = {
       findDuplicate: jest.fn().mockResolvedValue(null),
       createByPhoneNumber: jest.fn().mockResolvedValue({ id: 'u1' }),
       findByPhoneNumber: jest.fn().mockResolvedValue(null),
@@ -16,13 +20,13 @@ describe('AuthService register', () => {
 
     const jwtService: any = {};
 
-    const otpService: any = {
+    otpService = {
       lastSentWithin: jest.fn().mockResolvedValue(false),
       create: jest.fn().mockResolvedValue('555555'),
+      verify: jest.fn().mockResolvedValue(true),
     };
 
-    // We'll swap this per-test by overriding the instance method when needed
-    const otpDelivery: any = {
+    otpDelivery = {
       sendOtp: jest
         .fn()
         .mockResolvedValue({ mode: 'RESPONSE', code: '555555' }),
@@ -37,47 +41,99 @@ describe('AuthService register', () => {
     );
   });
 
-  it('includes OTP in registration response when delivery mode is RESPONSE', async () => {
-    const dto: any = { phoneNumber: '+100', username: 'u', email: 'a@b.com' };
+  it('returns OTP in registration response only when RESPONSE mode is active', async () => {
+    const dto: any = {
+      phoneNumber: '+100',
+      username: 'u',
+      email: 'a@b.com',
+      role: UserRole.CONSUMER,
+    };
     const result = await auth.register(dto);
-    expect(result).toHaveProperty('otp', '555555');
-    expect(result).toHaveProperty('message', 'OTP sent');
+    expect(result).toEqual({ message: 'OTP sent', otp: '555555' });
+    expect(otpDelivery.sendOtp).toHaveBeenCalled();
   });
 
-  it('does not include OTP when delivery is not RESPONSE', async () => {
-    // Create a new auth service with delivery returning non-RESPONSE
-    const usersService: any = {
-      findDuplicate: jest.fn().mockResolvedValue(null),
-      createByPhoneNumber: jest.fn().mockResolvedValue({ id: 'u1' }),
-    };
+  it('does not include OTP in registration response for SMS/email delivery', async () => {
+    otpDelivery.sendOtp.mockResolvedValue([
+      { channel: 'sms', success: true },
+      { channel: 'email', success: true },
+    ]);
 
-    const vendorsService: any = {
-      createVendor: jest.fn().mockResolvedValue({}),
-    };
-    const jwtService: any = {};
-    const otpService: any = {
-      lastSentWithin: jest.fn().mockResolvedValue(false),
-      create: jest.fn().mockResolvedValue('777777'),
-    };
+    const result = await auth.register({
+      phoneNumber: '+100',
+      username: 'u',
+      email: 'a@b.com',
+      role: UserRole.CONSUMER,
+    } as any);
 
-    const otpDelivery: any = {
-      sendOtp: jest.fn().mockResolvedValue([{ channel: 'sms', success: true }]),
-    };
-
-    const auth2 = new AuthService(
-      usersService,
-      vendorsService,
-      jwtService,
-      otpService,
-      otpDelivery,
-    );
-    const dto: any = {
-      phoneNumber: '+200',
-      username: 'v',
-      email: 'c@d.com',
-      role: undefined,
-    };
-    const result = await auth2.register(dto);
     expect(result).toEqual({ message: 'OTP sent' });
+  });
+
+  it('rejects registering an existing phone number under another role before sending OTP', async () => {
+    usersService.findByPhoneNumber.mockResolvedValue({
+      phoneNumber: '+100',
+      role: UserRole.CONSUMER,
+    });
+
+    await expect(
+      auth.register({
+        phoneNumber: '+100',
+        username: 'vendor',
+        firstName: 'Vendor',
+        lastName: 'Test',
+        email: 'vendor@example.com',
+        role: UserRole.VENDOR,
+      } as any),
+    ).rejects.toThrow('Please log in through the Customer app');
+
+    expect(usersService.createByPhoneNumber).not.toHaveBeenCalled();
+    expect(otpService.create).not.toHaveBeenCalled();
+    expect(otpDelivery.sendOtp).not.toHaveBeenCalled();
+  });
+
+  it('rejects vendor OTP requests for customer accounts before creating or sending OTP', async () => {
+    usersService.findByPhoneNumber.mockResolvedValue({
+      phoneNumber: '+100',
+      role: UserRole.CONSUMER,
+    });
+
+    await expect(
+      auth.sendVerificationCode('+100', UserRole.VENDOR),
+    ).rejects.toThrow('Please log in through the Customer app');
+
+    expect(otpService.create).not.toHaveBeenCalled();
+    expect(otpDelivery.sendOtp).not.toHaveBeenCalled();
+  });
+
+  it('omits OTP from resend, verification, and password-reset responses in delivery mode', async () => {
+    usersService.findByPhoneNumber.mockResolvedValue({
+      id: 'u1',
+      phoneNumber: '+100',
+      email: 'a@b.com',
+      role: UserRole.CONSUMER,
+    });
+    otpDelivery.sendOtp.mockResolvedValue([{ channel: 'sms', success: true }]);
+
+    await expect(auth.resendOtp('+100', UserRole.CONSUMER)).resolves.toEqual({
+      message: 'OTP resent',
+    });
+    await expect(
+      auth.sendVerificationCode('+100', UserRole.CONSUMER),
+    ).resolves.toEqual({ message: 'Verification code sent' });
+    await expect(auth.requestPasswordReset('+100')).resolves.toEqual({
+      message: 'Password reset code sent',
+    });
+  });
+
+  it('checks role before consuming an OTP during verification', async () => {
+    usersService.findByPhoneNumber.mockResolvedValue({
+      phoneNumber: '+100',
+      role: UserRole.CONSUMER,
+    });
+
+    await expect(
+      auth.verifyOtp('+100', '123456', UserRole.VENDOR),
+    ).rejects.toThrow('Please log in through the Customer app');
+    expect(otpService.verify).not.toHaveBeenCalled();
   });
 });

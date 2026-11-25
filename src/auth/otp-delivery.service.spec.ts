@@ -6,50 +6,58 @@ describe('OtpDeliveryService', () => {
     jest.restoreAllMocks();
   });
 
-  it('defaults to RESPONSE when OTP_DELIVERY_MODE is not set and returns the code', async () => {
+  it('defaults to RESPONSE mode and never calls providers', async () => {
     const mockConfig: any = {
-      get: jest.fn((key: string) => {
-        if (key === 'OTP_CHANNELS') return 'SMS';
-        return undefined;
-      }),
+      get: jest.fn().mockReturnValue(undefined),
     };
 
-    const spy = jest
+    const smsSpy = jest
       .spyOn(InfobipProvider.prototype, 'sendOtp')
       .mockResolvedValue({ success: true, messageId: 'm1' } as any);
+    const emailSpy = jest
+      .spyOn(InfobipProvider.prototype, 'sendEmailOtp')
+      .mockResolvedValue({ success: true, messageId: 'e1' } as any);
 
     const svc = new OtpDeliveryService(mockConfig);
-    const result: any = await svc.sendOtp(
+    const result = await svc.sendOtp(
       { phoneNumber: '+1000000000', email: 'a@b.com' },
       '123456',
     );
 
     expect(result).toEqual({ mode: 'RESPONSE', code: '123456' });
-    expect(spy).not.toHaveBeenCalled();
+    expect(smsSpy).not.toHaveBeenCalled();
+    expect(emailSpy).not.toHaveBeenCalled();
   });
 
-  it('sends SMS when OTP_DELIVERY_MODE=SMS and returns delivery results', async () => {
+  it('sends through SMS and email in delivery mode and never returns the OTP', async () => {
     const mockConfig: any = {
       get: jest.fn((key: string) => {
-        if (key === 'OTP_CHANNELS') return 'SMS';
+        if (key === 'OTP_CHANNELS') return 'SMS,EMAIL,WHATSAPP';
         if (key === 'OTP_DELIVERY_MODE') return 'SMS';
         return undefined;
       }),
     };
 
-    jest
+    const smsSpy = jest
       .spyOn(InfobipProvider.prototype, 'sendOtp')
       .mockResolvedValue({ success: true, messageId: 'msg-1' });
+    const emailSpy = jest
+      .spyOn(InfobipProvider.prototype, 'sendEmailOtp')
+      .mockResolvedValue({ success: true, messageId: 'email-1', details: {} });
+    const whatsappSpy = jest.spyOn(
+      InfobipProvider.prototype,
+      'sendWhatsAppOtp',
+    );
 
     const svc = new OtpDeliveryService(mockConfig);
-    const result: any = await svc.sendOtp(
+    const result = await svc.sendOtp(
       { phoneNumber: '+1000000000', email: 'a@b.com' },
       '999999',
     );
 
-    expect(Array.isArray(result)).toBe(true);
-    const smsResult = (result as any[]).find((r: any) => r?.channel === 'sms');
-    expect(smsResult).toBeDefined();
-    expect(smsResult.success).toBe(true);
+    expect(smsSpy).toHaveBeenCalled();
+    expect(emailSpy).toHaveBeenCalled();
+    expect(whatsappSpy).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).not.toContain('999999');
   });
 });

@@ -2,34 +2,36 @@
 ### Base URL: https://sandbox.dbgl.ng
 ### Auth headers: X-Api-Key and X-Api-Secret
 
-@baseUrl = https://sandbox.dbgl.ng
-@apiKey =
-@apiSecret =
-@partnerOrderRef = chopbaze_order_{{$guid}}
+@dbglUrl = {{$dotenv DBGL_BASE_URL}}
+@apiKey = {{$dotenv DBGL_API_KEY}}
+@apiSecret = {{$dotenv DBGL_API_SECRET}}
+@appUrl = {{baseURL}}
+
+@partnerOrderRef = chopbaze_api_test_20261018
 
 
 ### 1) Register or update the webhook URL
-POST {{baseUrl}}/apip/api/webhook_config.php
+POST {{dbglUrl}}/apip/api/webhook_config.php
 Content-Type: application/json
 X-Api-Key: {{apiKey}}
 X-Api-Secret: {{apiSecret}}
 
 {
-  "webhook_url": "https://your-domain.example.com/api/v1/delivery-orders/webhook",
+  "webhook_url": "{{baseURL}}/delivery-orders/webhook",
   "regenerate_secret": false
 }
 
 ###
 
 ### 2) Get current webhook configuration
-GET {{baseUrl}}/apip/api/webhook_config.php
+GET {{dbglUrl}}/apip/api/webhook_config.php
 X-Api-Key: {{apiKey}}
 X-Api-Secret: {{apiSecret}}
 
 ###
 
 ### 3) Get a delivery quote (pre-checkout)
-POST {{baseUrl}}/apip/api/orders_quote.php
+POST {{dbglUrl}}/apip/api/orders_quote.php
 Content-Type: application/json
 X-Api-Key: {{apiKey}}
 X-Api-Secret: {{apiSecret}}
@@ -48,7 +50,8 @@ X-Api-Secret: {{apiSecret}}
 ###
 
 ### 4) Create a delivery order
-POST {{baseUrl}}/apip/api/orders_create.php
+# @name createDbglOrder
+POST {{dbglUrl}}/apip/api/orders_create.php
 Content-Type: application/json
 X-Api-Key: {{apiKey}}
 X-Api-Secret: {{apiSecret}}
@@ -75,40 +78,24 @@ X-Api-Secret: {{apiSecret}}
 }
 
 ###
-@orderId = ORD146929652
-@waybillNo = WB033764695
-
-# {
-#   "order_id": "ORD146929652",
-#   "waybill_no": "WB033764695",
-#   "status": "confirmed",
-#   "total_amount": 3805,
-#   "discount_percent": 0,
-#   "discount_amount": 0,
-#   "currency": "NGN",
-#   "review_required": false,
-#   "delivery_pin": "579986"
-# }
 
 ### 5) Check order status by DBGL order id
-GET {{baseUrl}}/apip/api/orders_status.php?order_id={{orderId}}
+GET {{dbglUrl}}/apip/api/orders_status.php?order_id={{createDbglOrder.response.body.$.order_id}}
 X-Api-Key: {{apiKey}}
 X-Api-Secret: {{apiSecret}}
 
 ###
 
 ### 6) Check order status by partner reference
-GET {{baseUrl}}/apip/api/orders_status.php?partner_order_ref=chopbaze_order_90c49177-280e-4f00-82d6-9f08a3c770a6
+GET {{dbglUrl}}/apip/api/orders_status.php?partner_order_ref={{partnerOrderRef}}
 X-Api-Key: {{apiKey}}
 X-Api-Secret: {{apiSecret}}
 
 ###
 
-### 7) Example DBGL webhook body (for verification testing)
-# The real webhook should send X-Webhook-Signature: <hmac-sha256(raw-body, DBGL_WEBHOOK_SECRET)>
-POST https://your-domain.example.com/api/v1/delivery-orders/webhook
+### 7) Verify local webhook rejects unsigned requests (expected 401)
+POST http://localhost:3000/api/v1/delivery-orders/webhook
 Content-Type: application/json
-X-Webhook-Signature: replace_with_hmac_sha256_hex
 
 {
   "event": "order.confirmed",
@@ -124,10 +111,24 @@ X-Webhook-Signature: replace_with_hmac_sha256_hex
 
 ###
 
-### 8) Local app endpoint equivalents
-POST http://localhost:3000/api/v1/delivery-orders/quote
+# 8) Login once to acquire a local app JWT for the following requests
+# @name login
+# @prompt loginUsername Enter your app username or email
+# @prompt loginPassword Enter your app password
+POST {{appUrl}}/auth/login
 Content-Type: application/json
-Authorization: Bearer your_jwt_here
+
+{
+  "username": "{{loginUsername}}",
+  "password": "{{loginPassword}}"
+}
+
+###
+
+### 8a) Local app quote endpoint
+POST {{{{dbglUrl}}}}/delivery-orders/price-quote
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.access_token}}
 
 {
   "vendor_city": "Lagos",
@@ -142,9 +143,10 @@ Authorization: Bearer your_jwt_here
 
 ###
 
-POST http://localhost:3000/api/v1/delivery-orders
+# @name createLocalDeliveryOrder
+POST {{appUrl}}/delivery-orders
 Content-Type: application/json
-Authorization: Bearer your_jwt_here
+Authorization: Bearer {{login.response.body.$.access_token}}
 
 {
   "partner_order_ref": "MKT-00123",
@@ -165,10 +167,10 @@ Authorization: Bearer your_jwt_here
 
 ###
 
-GET http://localhost:3000/api/v1/delivery-orders
-Authorization: Bearer your_jwt_here
+GET {{appUrl}}/delivery-orders
+Authorization: Bearer {{login.response.body.$.access_token}}
 
 ###
 
-GET http://localhost:3000/api/v1/delivery-orders/64f0c8d7b1a3c5f2d1e4a567
-Authorization: Bearer your_jwt_here
+GET {{appUrl}}/delivery-orders/{{createLocalDeliveryOrder.response.body.$._id}}
+Authorization: Bearer {{login.response.body.$.access_token}}

@@ -1,7 +1,7 @@
 services:
   - type: web
     name: food-app
-    env: node
+    runtime: node
     plan: starter
     region: oregon
     buildCommand: yarn install --frozen-lockfile && yarn build
@@ -21,9 +21,9 @@ services:
         sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
-      - key: OTP_DELIVERY_MODE
-        value: SMS
       - key: OTP_CHANNELS
+        value: SMS,EMAIL
+      - key: OTP_DELIVERY_MODE
         value: SMS
       - key: INFOBIP_BASE_URL
         value: https://api.infobip.com

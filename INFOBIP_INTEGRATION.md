@@ -30,7 +30,7 @@ INFOBIP_SMS_SENDER_ID=Chopbaze            # Sender name for SMS
 INFOBIP_WHATSAPP_SENDER_ID=123456789      # Phone number ID for WhatsApp
 INFOBIP_EMAIL_FROM_ADDRESS=noreply@chopbaze.com
 INFOBIP_EMAIL_FROM_NAME=Chopbaze
-OTP_CHANNELS=SMS,EMAIL,WHATSAPP           # Channels to use for OTP
+OTP_CHANNELS=SMS,EMAIL                   # Channels to use for OTP
 ORDER_ALERT_SMS_TO=<E.164 support-alert number> # Optional support-alert recipient
 ```
 

@@ -73,7 +73,8 @@ Content-Type: application/json
 
 {
   "phoneNumber": "+2348165336114",
-  "code": "666160"
+  "code": "666160",
+  "role": "admin"
 }
 
 ###
@@ -83,7 +84,19 @@ POST {{baseURL}}/auth/resend-otp
 Content-Type: application/json
 
 {
-  "phoneNumber": "+2348012345678"
+  "phoneNumber": "+2348012345678",
+  "role": "consumer"
+}
+
+###
+
+# Send a vendor login verification code
+POST {{baseURL}}/auth/send-verification-code
+Content-Type: application/json
+
+{
+  "phoneNumber": "+2348012345679",
+  "role": "vendor"
 }
 
 ###

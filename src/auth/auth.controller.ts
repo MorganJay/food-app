@@ -25,7 +25,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({
     status: 201,
-    description: 'User registered successfully and OTP sent via SMS',
+    description: 'User registered successfully and OTP sent via SMS and email',
   })
   @ApiResponse({
     status: 400,
@@ -39,29 +39,29 @@ export class AuthController {
   @ApiOperation({ summary: 'Verify OTP code' })
   @ApiResponse({ status: 200, description: 'OTP verified successfully' })
   verify(@Body() dto: VerifyOtpDto) {
-    return this.auth.verifyOtp(dto.phoneNumber, dto.code);
+    return this.auth.verifyOtp(dto.phoneNumber, dto.code, dto.role);
   }
 
   @Post('resend-otp')
   @ApiOperation({ summary: 'Resend OTP code' })
   @ApiResponse({
     status: 200,
-    description: 'OTP resent successfully via SMS',
+    description: 'OTP resent successfully via SMS and email',
   })
   resend(@Body() dto: ResendOtpDto) {
-    return this.auth.resendOtp(dto.phoneNumber);
+    return this.auth.resendOtp(dto.phoneNumber, dto.role);
   }
 
   @Post('send-verification-code')
   @ApiOperation({
-    summary: 'Send a verification code to a user by phone number',
+    summary: 'Send a verification code after validating the account role',
   })
   @ApiResponse({
     status: 200,
-    description: 'Verification code sent via SMS',
+    description: 'Verification code sent via SMS and email',
   })
   sendVerificationCode(@Body() dto: SendVerificationCodeDto) {
-    return this.auth.sendVerificationCode(dto.phoneNumber);
+    return this.auth.sendVerificationCode(dto.phoneNumber, dto.role);
   }
 
   @UseGuards(LocalAuthGuard)
@@ -96,7 +96,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Request password reset OTP' })
   @ApiResponse({
     status: 200,
-    description: 'Password reset OTP sent via SMS',
+    description: 'Password reset OTP sent via SMS and email',
   })
   async requestPasswordReset(@Body() body: RequestPasswordResetDto) {
     return this.auth.requestPasswordReset(body.phoneNumber);

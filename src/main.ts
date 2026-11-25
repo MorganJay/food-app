@@ -15,7 +15,7 @@ async function bootstrap() {
 
   cloudinaryConfig(); // initialize cloudinary config for image uploads
 
-  if (process.env.NODE_ENV?.toLowerCase() !== 'production') {
+  if (process.env.SWAGGER_ENABLED?.trim().toLowerCase() !== 'false') {
     const config = new DocumentBuilder()
       .setTitle('Chopbaze API')
       .setDescription('API documentation for the Chopbaze App')

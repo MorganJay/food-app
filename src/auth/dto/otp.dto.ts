@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsPhoneNumber, IsString, Length } from 'class-validator';
+import { IsEnum, IsPhoneNumber, IsString, Length } from 'class-validator';
+import { UserRole } from '../../schemas/User.schema';
 
 export class VerifyOtpDto {
   @ApiProperty({
@@ -8,6 +9,10 @@ export class VerifyOtpDto {
   })
   @IsPhoneNumber()
   phoneNumber: string;
+
+  @ApiProperty({ enum: UserRole, example: UserRole.CONSUMER })
+  @IsEnum(UserRole)
+  role: UserRole;
 
   @ApiProperty({
     example: '123456',
@@ -27,6 +32,10 @@ export class ResendOtpDto {
   })
   @IsPhoneNumber()
   phoneNumber: string;
+
+  @ApiProperty({ enum: UserRole, example: UserRole.CONSUMER })
+  @IsEnum(UserRole)
+  role: UserRole;
 }
 
 export class SendVerificationCodeDto {
@@ -36,4 +45,8 @@ export class SendVerificationCodeDto {
   })
   @IsPhoneNumber()
   phoneNumber: string;
+
+  @ApiProperty({ enum: UserRole, example: UserRole.VENDOR })
+  @IsEnum(UserRole)
+  role: UserRole;
 }
