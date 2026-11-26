@@ -21,14 +21,10 @@ export class InfobipProvider
   private readonly emailFromName: string;
 
   constructor(@Inject(ConfigService) private configService: ConfigService) {
-    this.apiKey =
-      this.configService.get<string>('INFOBIP_API_KEY') ||
-      this.configService.get<string>('TERMII_API_KEY') ||
-      '';
+    this.apiKey = this.configService.get<string>('INFOBIP_API_KEY') || '';
 
     this.baseUrl = (
       this.configService.get<string>('INFOBIP_BASE_URL') ||
-      this.configService.get<string>('TERMII_BASE_URL') ||
       'https://api.infobip.com'
     ).replace(/\/$/, '');
 

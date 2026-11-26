@@ -1,6 +1,7 @@
 import {
   Injectable,
   Inject,
+  Logger,
   BadRequestException,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -9,12 +10,19 @@ import { SmsProvider } from '../interfaces/sms-provider.interface';
 
 @Injectable()
 export class TermiiSmsProvider implements SmsProvider {
+  private readonly logger = new Logger(TermiiSmsProvider.name);
   private readonly apiKey: string;
-  private readonly baseUrl = 'https://api.ng.termii.com/api';
-  private readonly senderId = 'Chopbaze';
+  private readonly baseUrl: string;
+  private readonly senderId: string;
 
   constructor(@Inject(ConfigService) private configService: ConfigService) {
     this.apiKey = this.configService.get<string>('TERMII_API_KEY') || '';
+    this.baseUrl = (
+      this.configService.get<string>('TERMII_BASE_URL') ||
+      'https://api.ng.termii.com/api'
+    ).replace(/\/$/, '');
+    this.senderId =
+      this.configService.get<string>('TERMII_SENDER_ID') || 'OE Alert';
   }
 
   async sendOtp(phone: string, code: string) {
@@ -23,7 +31,7 @@ export class TermiiSmsProvider implements SmsProvider {
 
   async sendSms(phone: string, message: string) {
     if (!this.apiKey) {
-      console.log(`[Termii Mock] SMS to ${phone}: ${message}`);
+      this.logger.error('TERMII_API_KEY is not configured');
       return { success: false, reason: 'No API key configured' };
     }
 
@@ -42,7 +50,6 @@ export class TermiiSmsProvider implements SmsProvider {
       });
 
       const result = await response.json();
-      console.log(`[Termii] SMS sent to ${phone}:`, result);
 
       if (!response.ok) {
         throw new BadRequestException(result.message || 'Failed to send SMS');
@@ -52,15 +59,21 @@ export class TermiiSmsProvider implements SmsProvider {
         throw new BadRequestException('SMS failed: No message ID returned');
       }
 
+      this.logger.log(`Termii accepted SMS; messageId=${result.message_id}`);
       return { success: true, messageId: result.message_id };
     } catch (error) {
-      console.error('[Termii] Failed to send SMS:', error);
-
-      throw new InternalServerErrorException(
-        error.message || 'SMS delivery failed',
+      if (
+        error instanceof BadRequestException ||
+        error instanceof InternalServerErrorException
+      ) {
+        throw error;
+      }
+      this.logger.error(
+        `Termii SMS request failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
-
-      // return { success: false, reason: error.message };
+      throw new InternalServerErrorException(
+        error instanceof Error ? error.message : 'SMS delivery failed',
+      );
     }
   }
 }

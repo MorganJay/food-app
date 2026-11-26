@@ -1,15 +1,20 @@
 import { ConfigService } from '@nestjs/config';
 import { InfobipProvider } from '../auth/sms/infobip.provider';
+import { TermiiSmsProvider } from '../auth/sms/termii.provider';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService SMS', () => {
   let service: NotificationsService;
   let sendSms: jest.SpyInstance;
+  let configService: ConfigService;
 
   beforeEach(() => {
-    service = new NotificationsService({
-      get: jest.fn(() => 'configured'),
-    } as unknown as ConfigService);
+    configService = {
+      get: jest.fn((key: string) =>
+        key === 'SMS_PROVIDER' ? 'INFOBIP' : 'configured',
+      ),
+    } as unknown as ConfigService;
+    service = new NotificationsService(configService);
     sendSms = jest.spyOn(InfobipProvider.prototype, 'sendSms');
   });
 
@@ -59,5 +64,27 @@ describe('NotificationsService SMS', () => {
         recipientId: 'consumer-1',
       }),
     ).rejects.toThrow('Infobip unavailable');
+  });
+
+  it('routes transactional SMS to Termii when configured', async () => {
+    const termiiSendSms = jest
+      .spyOn(TermiiSmsProvider.prototype, 'sendSms')
+      .mockResolvedValue({ success: true, messageId: 'termii-1' });
+    const termiiService = new NotificationsService({
+      get: jest.fn((key: string) =>
+        key === 'SMS_PROVIDER' ? 'TERMII' : 'configured',
+      ),
+    } as unknown as ConfigService);
+
+    await termiiService.sendSms({
+      to: '+2348012345678',
+      message: 'Order ORD-1 was accepted.',
+    });
+
+    expect(termiiSendSms).toHaveBeenCalledWith(
+      '+2348012345678',
+      'Order ORD-1 was accepted.',
+    );
+    expect(sendSms).not.toHaveBeenCalled();
   });
 });

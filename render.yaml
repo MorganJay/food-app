@@ -37,6 +37,14 @@ services:
         value: noreply@yourdomain.com
       - key: INFOBIP_EMAIL_FROM_NAME
         value: Chopbaze
+      - key: SMS_PROVIDER
+        value: INFOBIP
+      - key: TERMII_API_KEY
+        sync: false
+      - key: TERMII_BASE_URL
+        value: https://api.ng.termii.com/api
+      - key: TERMII_SENDER_ID
+        value: OE Alert
       - key: INFOBIP_WHATSAPP_SENDER_ID
         sync: false
       - key: CLOUDINARY_CLOUD_NAME

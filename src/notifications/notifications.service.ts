@@ -1,6 +1,8 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InfobipProvider } from '../auth/sms/infobip.provider';
+import { SmsProvider } from '../auth/interfaces/sms-provider.interface';
+import { createSmsProvider } from '../auth/sms/sms-provider.factory';
 
 export interface SmsNotification {
   to: string;
@@ -31,9 +33,15 @@ export interface PushNotification {
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly infobipProvider: InfobipProvider;
+  private readonly smsProvider: SmsProvider;
+  private readonly smsProviderName: string;
 
   constructor(@Inject(ConfigService) private configService: ConfigService) {
     this.infobipProvider = new InfobipProvider(configService);
+    this.smsProvider = createSmsProvider(configService, this.infobipProvider);
+    this.smsProviderName = (
+      configService.get<string>('SMS_PROVIDER') || 'INFOBIP'
+    ).toUpperCase();
   }
 
   async sendSms(notification: SmsNotification) {
@@ -50,17 +58,17 @@ export class NotificationsService {
     }
 
     try {
-      const result = await this.infobipProvider.sendSms(
+      const result = await this.smsProvider.sendSms(
         e164Phone,
         notification.message,
       );
       if (result?.success) {
         this.logger.log(
-          `SMS accepted by Infobip; delivery not confirmed: event=${eventType} recipientId=${recipientId} channel=sms messageId=${result.messageId || 'unavailable'}`,
+          `SMS accepted by ${this.smsProviderName}; delivery not confirmed: event=${eventType} recipientId=${recipientId} channel=sms messageId=${result.messageId || 'unavailable'}`,
         );
       } else {
         this.logger.warn(
-          `SMS not accepted by Infobip: event=${eventType} recipientId=${recipientId} channel=sms reason=${result?.reason || 'unknown'}`,
+          `SMS not accepted by ${this.smsProviderName}: event=${eventType} recipientId=${recipientId} channel=sms reason=${result?.reason || 'unknown'}`,
         );
       }
       return result;

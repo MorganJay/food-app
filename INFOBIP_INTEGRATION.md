@@ -34,6 +34,19 @@ OTP_CHANNELS=SMS,EMAIL                   # Channels to use for OTP
 ORDER_ALERT_SMS_TO=<E.164 support-alert number> # Optional support-alert recipient
 ```
 
+### Termii SMS
+
+Infobip remains the default SMS provider. To route OTP and transactional SMS through Termii, configure:
+
+```env
+SMS_PROVIDER=TERMII
+TERMII_API_KEY=your-termii-api-key
+TERMII_BASE_URL=https://api.ng.termii.com/api
+TERMII_SENDER_ID=OE Alert
+```
+
+`TERMII_SENDER_ID` defaults to `OE Alert`. Confirm that this sender ID is registered and approved in Termii for the account and destination countries. OTP email continues to use Infobip.
+
 ## Usage
 
 ### Sending SMS
@@ -160,13 +173,12 @@ To add a new provider (e.g., Twilio, SendGrid):
 3. Update services to use the new provider
 4. Update environment variables if needed
 
-## Fallback Behavior
+## Provider Selection
 
-The system maintains backward compatibility:
-
-- If `INFOBIP_API_KEY` is not set, it will check for `TERMII_API_KEY`
-- If neither is set, the system will log messages without sending them
-- This allows for safe deployment without credentials
+- `SMS_PROVIDER` defaults to `INFOBIP`; set it to `TERMII` to route OTP and transactional SMS through Termii.
+- Each provider uses only its own API key. `INFOBIP_API_KEY` is not a fallback for `TERMII_API_KEY`, or vice versa.
+- Termii requires `TERMII_API_KEY` and uses `TERMII_SENDER_ID` (default: `OE Alert`).
+- Email and WhatsApp continue to use Infobip when Termii is selected for SMS.
 
 ## Testing
 

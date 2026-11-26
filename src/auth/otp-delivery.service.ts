@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InfobipProvider } from './sms/infobip.provider';
+import { SmsProvider } from './interfaces/sms-provider.interface';
+import { createSmsProvider } from './sms/sms-provider.factory';
 
 export interface OtpRecipient {
   phoneNumber: string;
@@ -18,6 +20,7 @@ export class OtpDeliveryService {
   private readonly channels: string[];
   private readonly deliveryMode: string;
   private readonly infobipProvider: InfobipProvider;
+  private readonly smsProvider: SmsProvider;
 
   constructor(@Inject(ConfigService) private configService: ConfigService) {
     this.deliveryMode = (
@@ -35,6 +38,10 @@ export class OtpDeliveryService {
       .filter(Boolean);
 
     this.infobipProvider = new InfobipProvider(this.configService);
+    this.smsProvider = createSmsProvider(
+      this.configService,
+      this.infobipProvider,
+    );
   }
 
   async sendOtp(recipient: OtpRecipient, code: string) {
@@ -50,7 +57,7 @@ export class OtpDeliveryService {
     if (this.channels.includes('SMS') && recipient.phoneNumber) {
       this.logger.log(`Sending OTP via SMS to ${recipient.phoneNumber}`);
       senders.push(
-        this.infobipProvider
+        this.smsProvider
           .sendOtp(recipient.phoneNumber, code)
           .then((result) => ({ ...result, channel: 'sms' }))
           .catch((err) => {

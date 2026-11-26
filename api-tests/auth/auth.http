@@ -56,12 +56,12 @@ POST {{baseURL}}/auth/register
 Content-Type: application/json
 
 {
-  "phoneNumber": "+2348165336114",
-  "username": "Admin-James",
-  "firstName": "James",
-  "lastName": "Morgan",
-  "email": "james@chopbaze.com",
-  "password": "password1234",
+  "phoneNumber": "+2348116164485",
+  "username": "ChopbazeAdmin",
+  "firstName": "Chopbaze",
+  "lastName": "Admin",
+  "email": "chopbaze@gmail.com",
+  "password": "Bazechop@dnd56",
   "role": "admin"
 }
 
