@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { formatOtpMessage } from '../otp-message';
 import { TermiiSmsProvider } from './termii.provider';
 
 describe('TermiiSmsProvider', () => {
@@ -31,6 +32,9 @@ describe('TermiiSmsProvider', () => {
       expect.objectContaining({
         body: expect.stringContaining('"from":"OE Alert"'),
       }),
+    );
+    expect(fetchSpy.mock.calls[0][1]?.body).toContain(
+      formatOtpMessage('123456'),
     );
   });
 });

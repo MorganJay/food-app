@@ -84,7 +84,7 @@ POST {{baseURL}}/auth/resend-otp
 Content-Type: application/json
 
 {
-  "phoneNumber": "+2348012345678",
+  "phoneNumber": "+2348135935097",
   "role": "consumer"
 }
 

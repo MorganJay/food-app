@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { SmsProvider } from '../interfaces/sms-provider.interface';
 import { EmailProvider } from '../interfaces/email-provider.interface';
 import { WhatsAppProvider } from '../interfaces/whatsapp-provider.interface';
+import { formatOtpMessage } from '../otp-message';
 
 @Injectable()
 export class InfobipProvider
@@ -46,7 +47,7 @@ export class InfobipProvider
 
   // ======================== SMS Methods ========================
   async sendOtp(phone: string, code: string) {
-    return this.sendSms(phone, `Your verification code is: ${code}`);
+    return this.sendSms(phone, formatOtpMessage(code));
   }
 
   async sendSms(phone: string, message: string) {
@@ -112,11 +113,7 @@ export class InfobipProvider
 
   // ======================== Email Methods ========================
   async sendEmailOtp(email: string, code: string) {
-    return this.sendEmail(
-      email,
-      'Your OTP Code',
-      `Your verification code is: <strong>${code}</strong>`,
-    );
+    return this.sendEmail(email, 'Your OTP Code', formatOtpMessage(code));
   }
 
   async sendEmail(to: string, subject: string, body: string) {
@@ -247,7 +244,7 @@ export class InfobipProvider
   // ======================== WhatsApp Methods ========================
 
   async sendWhatsAppOtp(phoneNumber: string, code: string) {
-    return this.sendMessage(phoneNumber, `Your verification code is: ${code}`);
+    return this.sendMessage(phoneNumber, formatOtpMessage(code));
   }
 
   async sendMessage(phoneNumber: string, message: string) {

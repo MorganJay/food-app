@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SmsProvider } from '../interfaces/sms-provider.interface';
+import { formatOtpMessage } from '../otp-message';
 
 @Injectable()
 export class TermiiSmsProvider implements SmsProvider {
@@ -26,7 +27,7 @@ export class TermiiSmsProvider implements SmsProvider {
   }
 
   async sendOtp(phone: string, code: string) {
-    return this.sendSms(phone, `Your verification code is: ${code}`);
+    return this.sendSms(phone, formatOtpMessage(code));
   }
 
   async sendSms(phone: string, message: string) {
