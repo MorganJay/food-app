@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { User, UserDocument } from '../schemas/User.schema';
+import { Model, Types } from 'mongoose';
+import { User, UserDocument, UserRole } from '../schemas/User.schema';
 import { Vendor, VendorDocument } from '../schemas/Vendor.schema';
 import { Payment, PaymentDocument } from '../schemas/Payment.schema';
 import { Rider, RiderDocument } from '../schemas/Rider.schema';
@@ -23,6 +23,44 @@ export class AdminService {
       .select('-password -__v')
       .skip(skip)
       .limit(limit)
+      .lean()
+      .exec();
+  }
+
+  async getConsumerOrders(
+    consumerId: string,
+    skip: number = 0,
+    limit: number = 20,
+  ) {
+    if (!Types.ObjectId.isValid(consumerId)) {
+      throw new NotFoundException('Consumer not found');
+    }
+
+    const consumer = await this.userModel
+      .findOne({
+        _id: consumerId,
+        role: UserRole.CONSUMER,
+      })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+    if (!consumer) {
+      throw new NotFoundException('Consumer not found');
+    }
+
+    const safeSkip = Number.isFinite(skip) ? Math.max(0, Math.trunc(skip)) : 0;
+    const safeLimit = Number.isFinite(limit)
+      ? Math.min(100, Math.max(1, Math.trunc(limit)))
+      : 20;
+
+    return this.orderModel
+      .find({
+        $or: [{ 'user.userId': consumerId }, { 'user.id': consumerId }],
+        isDeleted: { $ne: true },
+      })
+      .sort({ createdAt: -1 })
+      .skip(safeSkip)
+      .limit(safeLimit)
       .lean()
       .exec();
   }

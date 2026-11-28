@@ -30,6 +30,8 @@ export class AuthService {
       return null;
     }
 
+    this.assertAccountEnabled(user);
+
     if (!user.isPhoneVerified) {
       throw new BadRequestException(
         'Phone number not verified. Please verify your OTP first.',
@@ -131,9 +133,10 @@ export class AuthService {
     return this.otpResponse('OTP sent', code, deliveryResult);
   }
 
-  async resendOtp(phoneNumber: string, expectedRole: UserRole) {
+  async resendOtp(phoneNumber: string, expectedRole?: UserRole) {
     const user = await this.usersService.findByPhoneNumber(phoneNumber);
     if (!user) throw new BadRequestException('User not found');
+    this.assertAccountEnabled(user);
     this.assertExpectedRole(user.role, expectedRole);
 
     const recently = await this.otpService.lastSentWithin(phoneNumber, 60);
@@ -154,9 +157,10 @@ export class AuthService {
     return this.otpResponse('OTP resent', code, deliveryResult);
   }
 
-  async sendVerificationCode(phoneNumber: string, expectedRole: UserRole) {
+  async sendVerificationCode(phoneNumber: string, expectedRole?: UserRole) {
     const user = await this.usersService.findByPhoneNumber(phoneNumber);
     if (!user) throw new BadRequestException('User not found');
+    this.assertAccountEnabled(user);
     this.assertExpectedRole(user.role, expectedRole);
 
     const recently = await this.otpService.lastSentWithin(phoneNumber, 60);
@@ -177,9 +181,10 @@ export class AuthService {
     return this.otpResponse('Verification code sent', code, deliveryResult);
   }
 
-  async verifyOtp(phoneNumber: string, code: string, expectedRole: UserRole) {
+  async verifyOtp(phoneNumber: string, code: string, expectedRole?: UserRole) {
     const existingUser = await this.usersService.findByPhoneNumber(phoneNumber);
     if (!existingUser) throw new BadRequestException('User not found');
+    this.assertAccountEnabled(existingUser);
     this.assertExpectedRole(existingUser.role, expectedRole);
 
     await this.otpService.verify(phoneNumber, code);
@@ -200,6 +205,7 @@ export class AuthService {
   async requestPasswordReset(phoneNumber: string) {
     const user = await this.usersService.findByPhoneNumber(phoneNumber);
     if (!user) throw new BadRequestException('User not found');
+    this.assertAccountEnabled(user);
 
     const recently = await this.otpService.lastSentWithin(phoneNumber, 60);
     if (recently)
@@ -228,8 +234,17 @@ export class AuthService {
     return { message };
   }
 
-  private assertExpectedRole(actualRole: string, expectedRole: UserRole) {
-    if (actualRole === expectedRole) return;
+  private assertAccountEnabled(user: {
+    isActive?: boolean;
+    isDeleted?: boolean;
+  }) {
+    if (user.isDeleted || user.isActive === false) {
+      throw new UnauthorizedException('This account is inactive');
+    }
+  }
+
+  private assertExpectedRole(actualRole: string, expectedRole?: UserRole) {
+    if (!expectedRole || actualRole === expectedRole) return;
     this.throwRoleMismatch(actualRole, expectedRole);
   }
 

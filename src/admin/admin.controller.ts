@@ -43,6 +43,27 @@ export class AdminController {
     return this.adminService.getAllUsers(parseInt(skip), parseInt(limit));
   }
 
+  @Get('users/:userId/orders')
+  @ApiOperation({ summary: "Get a consumer's orders (admin)" })
+  @ApiParam({
+    name: 'userId',
+    example: '64f123abc...',
+    description: 'Consumer user ID',
+  })
+  @ApiQuery({ name: 'skip', required: false, example: 0 })
+  @ApiQuery({ name: 'limit', required: false, example: 20 })
+  async getConsumerOrders(
+    @Param('userId') userId: string,
+    @Query('skip') skip: string = '0',
+    @Query('limit') limit: string = '20',
+  ) {
+    return this.adminService.getConsumerOrders(
+      userId,
+      parseInt(skip, 10),
+      parseInt(limit, 10),
+    );
+  }
+
   @Patch('users/:id/status')
   @ApiOperation({ summary: 'Update user active status' })
   @ApiParam({

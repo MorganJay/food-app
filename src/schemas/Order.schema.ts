@@ -142,7 +142,8 @@ export class Order extends BaseEntity {
 export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ restaurantId: 1 });
 OrderSchema.index({ status: 1 });
-OrderSchema.index({ 'user.userId': 1 });
+OrderSchema.index({ 'user.userId': 1, isDeleted: 1, createdAt: -1 });
+OrderSchema.index({ 'user.id': 1, isDeleted: 1, createdAt: -1 });
 
 OrderSchema.pre('save', async function (next) {
   if (this.isNew && !this.serialNumber) {

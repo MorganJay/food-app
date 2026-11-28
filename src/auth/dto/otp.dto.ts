@@ -1,6 +1,19 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsPhoneNumber, IsString, Length } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEnum,
+  IsOptional,
+  IsPhoneNumber,
+  IsString,
+  Length,
+} from 'class-validator';
 import { UserRole } from '../../schemas/User.schema';
+
+function normalizeRole(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const role = value.trim().toLowerCase();
+  return role === 'customer' ? UserRole.CONSUMER : role;
+}
 
 export class VerifyOtpDto {
   @ApiProperty({
@@ -10,9 +23,11 @@ export class VerifyOtpDto {
   @IsPhoneNumber()
   phoneNumber: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.CONSUMER })
+  @ApiPropertyOptional({ enum: UserRole, example: UserRole.CONSUMER })
+  @IsOptional()
+  @Transform(({ value }) => normalizeRole(value))
   @IsEnum(UserRole)
-  role: UserRole;
+  role?: UserRole;
 
   @ApiProperty({
     example: '123456',
@@ -33,9 +48,11 @@ export class ResendOtpDto {
   @IsPhoneNumber()
   phoneNumber: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.CONSUMER })
+  @ApiPropertyOptional({ enum: UserRole, example: UserRole.CONSUMER })
+  @IsOptional()
+  @Transform(({ value }) => normalizeRole(value))
   @IsEnum(UserRole)
-  role: UserRole;
+  role?: UserRole;
 }
 
 export class SendVerificationCodeDto {
@@ -46,7 +63,9 @@ export class SendVerificationCodeDto {
   @IsPhoneNumber()
   phoneNumber: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.VENDOR })
+  @ApiPropertyOptional({ enum: UserRole, example: UserRole.VENDOR })
+  @IsOptional()
+  @Transform(({ value }) => normalizeRole(value))
   @IsEnum(UserRole)
-  role: UserRole;
+  role?: UserRole;
 }

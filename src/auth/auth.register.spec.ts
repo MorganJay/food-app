@@ -105,6 +105,37 @@ describe('AuthService register', () => {
     expect(otpDelivery.sendOtp).not.toHaveBeenCalled();
   });
 
+  it('allows legacy resend requests without a role field', async () => {
+    usersService.findByPhoneNumber.mockResolvedValue({
+      id: 'u1',
+      phoneNumber: '+100',
+      email: 'a@b.com',
+      role: UserRole.CONSUMER,
+    });
+
+    await expect(auth.resendOtp('+100')).resolves.toEqual({
+      message: 'OTP resent',
+      otp: '555555',
+    });
+    expect(otpDelivery.sendOtp).toHaveBeenCalled();
+  });
+
+  it('does not send OTP to a deleted or inactive account', async () => {
+    usersService.findByPhoneNumber.mockResolvedValue({
+      phoneNumber: '+100',
+      email: 'a@b.com',
+      role: UserRole.CONSUMER,
+      isActive: false,
+      isDeleted: true,
+    });
+
+    await expect(auth.resendOtp('+100')).rejects.toThrow(
+      'This account is inactive',
+    );
+    expect(otpService.create).not.toHaveBeenCalled();
+    expect(otpDelivery.sendOtp).not.toHaveBeenCalled();
+  });
+
   it('omits OTP from resend, verification, and password-reset responses in delivery mode', async () => {
     usersService.findByPhoneNumber.mockResolvedValue({
       id: 'u1',
