@@ -71,8 +71,8 @@ export class VendorBankAccountResponseDto {
   accountName: string;
 
   @ApiProperty({
-    description: 'Bank account number',
-    example: '0123456789',
+    description: 'Account number with all but the last four digits masked',
+    example: '******6789',
   })
   accountNumber: string;
 

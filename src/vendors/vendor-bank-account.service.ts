@@ -196,7 +196,7 @@ export class VendorBankAccountService {
       id: account._id.toString(),
       vendorId: account.vendorId.toString(),
       accountName: account.accountName,
-      accountNumber: account.accountNumber,
+      accountNumber: `${'*'.repeat(Math.max(0, account.accountNumber.length - 4))}${account.accountNumber.slice(-4)}`,
       bankName: account.bankName,
       bankCode: account.bankCode || '',
       isDefault: account.isDefault,

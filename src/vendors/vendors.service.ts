@@ -17,6 +17,7 @@ import { deleteFromCloudinary } from 'src/common/utils/cloudinary.util';
 import { NinVerificationDto } from './dto/nin-verification-vendor.dto';
 import { Order, OrderDocument, OrderStatus } from 'src/schemas/Order.schema';
 import { Restaurant, RestaurantDocument } from 'src/schemas/Restaurant.schema';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
 
 @Injectable()
 export class VendorsService {
@@ -27,6 +28,7 @@ export class VendorsService {
     @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
     @InjectModel(Restaurant.name)
     private readonly restaurantModel: Model<RestaurantDocument>,
+    private readonly consumerEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   async listAll(
@@ -34,11 +36,19 @@ export class VendorsService {
     limit: number = 20,
     sortBy: string = 'avgRating',
   ) {
+    const vendorIds =
+      await this.consumerEligibility.getConsumerAvailableVendorIds();
+    if (vendorIds.length === 0) return [];
+
     const vendors = await this.vendorModel
-      .find({ isVerified: true })
+      .find({ _id: { $in: vendorIds } })
+      .select(
+        '_id businessName description image.secure_url location address workingDays avgRating reviewsCount orderType isVerified createdAt updatedAt',
+      )
       .sort({ [sortBy]: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return vendors.map((vendor) => this.mapVendorResponse(vendor));
@@ -49,10 +59,8 @@ export class VendorsService {
       throw new BadRequestException(`Invalid vendor ID: ${id}`);
     }
 
-    const vendor = await this.vendorModel.findById(id).exec();
-    if (!vendor) {
-      throw new NotFoundException(`Vendor with ID ${id} not found`);
-    }
+    const vendor =
+      await this.consumerEligibility.assertConsumerAvailableVendor(id);
     return this.mapVendorResponse(vendor);
   }
 
@@ -82,7 +90,7 @@ export class VendorsService {
     };
 
     const vendor = await this.vendorModel.create(vendorData);
-    return this.mapVendorResponse(vendor);
+    return this.mapVendorResponse(vendor, true);
   }
 
   async updateProfile(userId: string, updateData: UpdateVendorDto) {
@@ -139,7 +147,7 @@ export class VendorsService {
       throw new NotFoundException('Failed to update vendor profile.');
     }
 
-    return this.mapVendorResponse(updatedVendor);
+    return this.mapVendorResponse(updatedVendor, true);
   }
 
   async submitNin(userId: string, dto: NinVerificationDto) {
@@ -199,7 +207,7 @@ export class VendorsService {
       throw new NotFoundException('Failed to process NIN submission.');
     }
 
-    return this.mapVendorResponse(updated);
+    return this.mapVendorResponse(updated, true);
   }
 
   async verifyNin(vendorId: string) {
@@ -216,18 +224,24 @@ export class VendorsService {
     vendor.isNinVerified = true;
     await vendor.save();
 
-    return this.mapVendorResponse(vendor);
+    return this.mapVendorResponse(vendor, true);
   }
 
   async getVendorMetrics(userId: string) {
     // Find the vendor by user ID
-    const vendor = await this.vendorModel.findOne({ userId }).exec();
+    const vendor = await this.vendorModel
+      .findOne({ userId })
+      .select('_id avgRating reviewsCount')
+      .lean()
+      .exec();
     if (!vendor) {
       throw new NotFoundException('Vendor profile not found');
     }
 
     const restaurant = await this.restaurantModel
       .findOne({ vendorId: vendor._id })
+      .select('_id')
+      .lean()
       .exec();
 
     if (!restaurant) {
@@ -267,7 +281,10 @@ export class VendorsService {
     };
   }
 
-  private mapVendorResponse(vendor: any): VendorResponseDto {
+  private mapVendorResponse(
+    vendor: any,
+    includeNinVerificationStatus = false,
+  ): VendorResponseDto {
     if (!vendor) {
       return null;
     }
@@ -285,14 +302,12 @@ export class VendorsService {
       image: vendor.image?.secure_url,
       workingDays: vendor.workingDays,
       orderType: vendor.orderType,
-      nin: vendor.nin,
-      ninDocument: vendor.ninDocument?.secure_url,
-      selfie: vendor.selfie?.secure_url,
-      isNinVerified: vendor.isNinVerified,
+      ...(includeNinVerificationStatus
+        ? { isNinVerified: vendor.isNinVerified }
+        : {}),
 
       createdAt: vendor.createdAt,
       updatedAt: vendor.updatedAt,
-      serialNumber: vendor.serialNumber,
     };
   }
 }

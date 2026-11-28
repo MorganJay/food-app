@@ -4,6 +4,7 @@ import { VendorsService } from './vendors.service';
 import { Order } from 'src/schemas/Order.schema';
 import { Restaurant } from 'src/schemas/Restaurant.schema';
 import { Vendor } from 'src/schemas/Vendor.schema';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
 
 describe('VendorsService', () => {
   let service: VendorsService;
@@ -19,21 +20,27 @@ describe('VendorsService', () => {
     openHours: '09:00',
     closeHours: '22:00',
     avgRating: 4.5,
-    isVerified: false,
+    isVerified: true,
     isDeleted: false,
+    nin: '12345678901',
+    ninDocument: { secure_url: 'https://example.com/nin.jpg' },
+    selfie: { secure_url: 'https://example.com/selfie.jpg' },
     save: jest.fn().mockResolvedValue(true),
+  };
+  let mockConsumerEligibility: {
+    getConsumerAvailableVendorIds: jest.Mock;
+    assertConsumerAvailableVendor: jest.Mock;
   };
 
   beforeEach(async () => {
     mockVendorModel = {
       find: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          skip: jest.fn().mockReturnValue({
-            limit: jest.fn().mockReturnValue({
-              exec: jest.fn().mockResolvedValue([mockVendor]),
-            }),
-          }),
-        }),
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([mockVendor]),
       }),
       findById: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue(mockVendor),
@@ -66,6 +73,10 @@ describe('VendorsService', () => {
       findById: jest.fn(),
       exec: jest.fn(),
     };
+    mockConsumerEligibility = {
+      getConsumerAvailableVendorIds: jest.fn().mockResolvedValue(['vendor123']),
+      assertConsumerAvailableVendor: jest.fn().mockResolvedValue(mockVendor),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -82,6 +93,10 @@ describe('VendorsService', () => {
           provide: getModelToken(Restaurant.name), // or 'RestaurantModel' / 'Restaurant' depending on your injection token
           useValue: mockRestaurantModel,
         },
+        {
+          provide: ConsumerRestaurantEligibilityService,
+          useValue: mockConsumerEligibility,
+        },
       ],
     }).compile();
 
@@ -96,7 +111,9 @@ describe('VendorsService', () => {
     it('should return paginated vendors', async () => {
       const result = await service.listAll(0, 10);
       expect(result).toHaveLength(1);
-      expect(mockVendorModel.find).toHaveBeenCalled();
+      expect(mockVendorModel.find).toHaveBeenCalledWith({
+        _id: { $in: ['vendor123'] },
+      });
     });
   });
 
@@ -107,8 +124,14 @@ describe('VendorsService', () => {
         id: 'vendor123',
         businessName: 'Test Restaurant',
         description: 'Test description',
-        isVerified: false,
+        isVerified: true,
       });
+      expect(result).not.toHaveProperty('nin');
+      expect(result).not.toHaveProperty('ninDocument');
+      expect(result).not.toHaveProperty('selfie');
+      expect(
+        mockConsumerEligibility.assertConsumerAvailableVendor,
+      ).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
     });
   });
 

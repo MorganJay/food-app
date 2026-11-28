@@ -86,9 +86,6 @@ export class DeliveryAddressResponseDto {
   @ApiProperty({ example: '64f1c2a9b1234567890abcd1' })
   id: string;
 
-  @ApiProperty({ example: 'consumer123' })
-  userId: string;
-
   @ApiProperty({ example: 'Home' })
   label: string;
 
@@ -115,9 +112,6 @@ export class DeliveryAddressResponseDto {
 
   @ApiPropertyOptional({ example: true })
   isDefault?: boolean;
-
-  @ApiProperty({ example: 1 })
-  serialNumber: number;
 
   @ApiPropertyOptional()
   createdAt?: Date;

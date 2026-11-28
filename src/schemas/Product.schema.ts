@@ -98,3 +98,4 @@ ProductSchema.pre('save', async function (next) {
 });
 ProductSchema.index({ name: 1, restaurantId: 1 }, { unique: true });
 ProductSchema.index({ name: 'text', description: 'text' });
+ProductSchema.index({ restaurantId: 1, isAvailable: 1, isDeleted: 1 });

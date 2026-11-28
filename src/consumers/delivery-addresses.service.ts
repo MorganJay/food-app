@@ -31,7 +31,7 @@ export class DeliveryAddressesService {
     }
     if (dto.isDefault) {
       await this.addressModel
-        .updateMany({ userId }, { isDefault: false })
+        .updateMany({ userId, isDeleted: { $ne: true } }, { isDefault: false })
         .exec();
     }
     const created = new this.addressModel({ ...dto, userId });
@@ -40,12 +40,14 @@ export class DeliveryAddressesService {
     return this.mapDeliveryAddressResponse(saved);
   }
 
-  async findByUser(
-    userId: string,
-  ): Promise<DeliveryAddressResponseDto[]> {
+  async findByUser(userId: string): Promise<DeliveryAddressResponseDto[]> {
     const addresses = await this.addressModel
-      .find({ userId, isDeleted: false })
+      .find({ userId, isDeleted: { $ne: true } })
+      .select(
+        '_id label addressLine city state postalCode country location instructions isDefault createdAt updatedAt',
+      )
       .sort({ isDefault: -1, updatedAt: -1 })
+      .lean()
       .exec();
 
     return addresses.map((address) => this.mapDeliveryAddressResponse(address));
@@ -56,7 +58,7 @@ export class DeliveryAddressesService {
     userId: string,
   ): Promise<DeliveryAddressResponseDto> {
     const addr = await this.addressModel
-      .findOne({ _id: id, userId, isDeleted: false })
+      .findOne({ _id: id, userId, isDeleted: { $ne: true } })
       .exec();
     if (!addr) throw new NotFoundException('Address not found');
     return this.mapDeliveryAddressResponse(addr);
@@ -69,11 +71,11 @@ export class DeliveryAddressesService {
   ): Promise<DeliveryAddressResponseDto> {
     if (dto.isDefault) {
       await this.addressModel
-        .updateMany({ userId }, { isDefault: false })
+        .updateMany({ userId, isDeleted: { $ne: true } }, { isDefault: false })
         .exec();
     }
     const updated = await this.addressModel
-      .findOneAndUpdate({ _id: id, userId, isDeleted: false }, dto, {
+      .findOneAndUpdate({ _id: id, userId, isDeleted: { $ne: true } }, dto, {
         new: true,
       })
       .exec();
@@ -87,7 +89,7 @@ export class DeliveryAddressesService {
   ): Promise<DeliveryAddressResponseDto> {
     const removed = await this.addressModel
       .findOneAndUpdate(
-        { _id: id, userId, isDeleted: false },
+        { _id: id, userId, isDeleted: { $ne: true } },
         { isDeleted: true },
         { new: true },
       )
@@ -98,16 +100,13 @@ export class DeliveryAddressesService {
 
   async countForUser(userId: string): Promise<number> {
     return this.addressModel
-      .countDocuments({ userId, isDeleted: false })
+      .countDocuments({ userId, isDeleted: { $ne: true } })
       .exec();
   }
 
-  private mapDeliveryAddressResponse(
-    address: DeliveryAddressDocument,
-  ): DeliveryAddressResponseDto {
+  private mapDeliveryAddressResponse(address: any): DeliveryAddressResponseDto {
     return {
       id: address._id.toString(),
-      userId: address.userId,
       label: address.label,
       addressLine: address.addressLine,
       city: address.city,
@@ -124,7 +123,6 @@ export class DeliveryAddressesService {
 
       instructions: address.instructions,
       isDefault: address.isDefault,
-      serialNumber: address.serialNumber,
       createdAt: address.createdAt,
       updatedAt: address.updatedAt,
     };

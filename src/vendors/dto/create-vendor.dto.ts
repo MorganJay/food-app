@@ -103,40 +103,17 @@ export class VendorResponseDto {
   })
   isVerified: boolean;
 
+  @ApiPropertyOptional({ example: false })
+  isNinVerified?: boolean;
+
   @ApiProperty({
     type: LocationDto,
   })
   location: LocationDto;
-
-  @ApiPropertyOptional({
-    example: '12345678901',
-    description: 'User NIN',
-  })
-  nin?: string;
-
-  @ApiPropertyOptional({
-    example: false,
-  })
-  isNinVerified?: boolean;
-
-  @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/.../nin.jpg',
-  })
-  ninDocument?: string;
-
-  @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/.../selfie.jpg',
-  })
-  selfie?: string;
 
   @ApiProperty()
   createdAt: Date;
 
   @ApiProperty()
   updatedAt: Date;
-
-  @ApiProperty({
-    example: 1,
-  })
-  serialNumber: number;
 }

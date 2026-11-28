@@ -9,17 +9,15 @@ import {
 } from '../schemas/DeliveryAddress.schema';
 import { DeliveryAddressesService } from './delivery-addresses.service';
 import { DeliveryAddressesController } from './delivery-addresses.controller';
-import { Restaurant, RestaurantSchema } from 'src/schemas/Restaurant.schema';
+import { ConsumerRestaurantEligibilityModule } from '../restaurants/consumer-restaurant-eligibility.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Consumer.name, schema: ConsumerSchema },
       { name: DeliveryAddress.name, schema: DeliveryAddressSchema },
-      { name: Restaurant.name, schema: RestaurantSchema },
     ]),
-    // MongooseModule.forFeature([{ name: Restaurant.name, schema: RestaurantSchema }]),
-    // MongooseModule.forFeature([{ name: Vendor.name, schema: VendorSchema }]),
+    ConsumerRestaurantEligibilityModule,
   ],
   providers: [ConsumersService, DeliveryAddressesService],
   controllers: [ConsumersController, DeliveryAddressesController],

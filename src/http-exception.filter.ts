@@ -6,7 +6,6 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { Error as MongooseError } from 'mongoose';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {

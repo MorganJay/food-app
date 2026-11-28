@@ -73,4 +73,4 @@ PaymentSchema.pre('save', async function (next) {
   next();
 });
 PaymentSchema.index({ orderId: 1 });
-PaymentSchema.index({ userId: 1 });
+PaymentSchema.index({ userId: 1, isDeleted: 1, createdAt: -1 });

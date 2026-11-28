@@ -22,7 +22,6 @@ import { UserRole } from '../schemas/User.schema';
 import { OrdersService } from './orders.service';
 import { OrdersGateway } from './orders.gateway';
 import { CreateOrderDto, OrderResponseDto } from './dto/order.dto';
-import { OrderStatus } from '../schemas/Order.schema';
 import { CheckoutSummaryResponseDto } from './dto/checkout-summary-response.dto';
 
 @ApiTags('Orders')

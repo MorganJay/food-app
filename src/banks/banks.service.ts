@@ -36,8 +36,10 @@ export class BanksService implements OnModuleInit {
 
   async findAll() {
     const banks = await this.bankModel
-      .find({ isDeleted: false })
+      .find({ isDeleted: { $ne: true } })
+      .select('_id name code')
       .sort({ name: 1 })
+      .lean()
       .exec();
     return banks.map((bank) => this.mapBankResponse(bank));
   }
@@ -141,14 +143,11 @@ export class BanksService implements OnModuleInit {
     }
   }
 
-  private mapBankResponse(bank: BankDocument) {
+  private mapBankResponse(bank: any) {
     return {
       id: bank._id.toString(),
       name: bank.name,
       code: bank.code,
-      serialNumber: (bank as any).serialNumber || null, // Included seamlessly here
-      createdAt: (bank as any).createdAt,
-      updatedAt: (bank as any).updatedAt,
     };
   }
 }

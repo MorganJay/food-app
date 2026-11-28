@@ -11,9 +11,7 @@ describe('DeliveryAddressesService', () => {
   }));
   addressModel.countDocuments = jest.fn().mockReturnValue(chainedExec());
   addressModel.updateMany = jest.fn().mockReturnValue(chainedExec());
-  addressModel.find = jest
-    .fn()
-    .mockReturnValue({ sort: jest.fn().mockReturnValue(chainedExec()) });
+  addressModel.find = jest.fn();
   addressModel.findOne = jest.fn().mockReturnValue(chainedExec());
   addressModel.findOneAndUpdate = jest.fn().mockReturnValue(chainedExec());
 
@@ -50,7 +48,7 @@ describe('DeliveryAddressesService', () => {
     });
 
     expect(addressModel.updateMany).toHaveBeenCalledWith(
-      { userId: 'consumer1' },
+      { userId: 'consumer1', isDeleted: { $ne: true } },
       { isDefault: false },
     );
     expect(addressModel).toHaveBeenCalledWith({
@@ -60,7 +58,6 @@ describe('DeliveryAddressesService', () => {
       isDefault: true,
     });
     expect(result).toMatchObject({
-      userId: 'consumer1',
       label: 'Home',
       addressLine: '123 Ring Road',
       isDefault: true,
@@ -69,22 +66,22 @@ describe('DeliveryAddressesService', () => {
   });
 
   it('lists consumer delivery addresses', async () => {
-    const addresses = [
-      { _id: 'addr1', userId: 'consumer1', label: 'Home' },
-    ];
+    const addresses = [{ _id: 'addr1', userId: 'consumer1', label: 'Home' }];
     addressModel.find.mockReturnValueOnce({
-      sort: jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue(addresses),
-      }),
+      select: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(addresses),
     });
 
     const result = await service.findByUser('consumer1');
 
     expect(addressModel.find).toHaveBeenCalledWith({
       userId: 'consumer1',
-      isDeleted: false,
+      isDeleted: { $ne: true },
     });
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ userId: 'consumer1', label: 'Home' });
+    expect(result[0]).toMatchObject({ label: 'Home' });
+    expect(result[0]).not.toHaveProperty('userId');
   });
 });

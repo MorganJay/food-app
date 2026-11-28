@@ -15,7 +15,12 @@ export class CategoriesService {
   ) {}
 
   async findAll() {
-    const items = await this.categoryModel.find().sort({ name: 1 }).exec();
+    const items = await this.categoryModel
+      .find({ isDeleted: { $ne: true } })
+      .select('_id name createdAt')
+      .sort({ name: 1 })
+      .lean()
+      .exec();
     return items.map((item) => this.mapCategoryResponse(item));
   }
 
@@ -78,11 +83,10 @@ export class CategoriesService {
     return { status: 'ok', message: 'Category deleted successfully' };
   }
 
-  private mapCategoryResponse(category: CategoryDocument) {
+  private mapCategoryResponse(category: any) {
     return {
       id: category._id.toString(),
       name: category.name,
-      serialNumber: (category as any).serialNumber || null,
       createdAt: (category as any).createdAt,
     };
   }

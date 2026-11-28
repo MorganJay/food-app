@@ -19,6 +19,26 @@ import { Vendor, VendorDocument } from 'src/schemas/Vendor.schema';
 import { UserRole } from 'src/schemas/User.schema';
 import { ConsumerRestaurantEligibilityService } from './consumer-restaurant-eligibility.service';
 
+const RESTAURANT_RESPONSE_PROJECTION: Record<string, 1> = {
+  _id: 1,
+  name: 1,
+  description: 1,
+  vendorId: 1,
+  'bannerImage.secure_url': 1,
+  categories: 1,
+  workingDays: 1,
+  orderType: 1,
+  isActive: 1,
+  openHours: 1,
+  closeHours: 1,
+  address: 1,
+  location: 1,
+  rating: 1,
+  reviewCount: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
 @Injectable()
 export class RestaurantsService {
   constructor(
@@ -117,10 +137,12 @@ export class RestaurantsService {
         {},
         undefined,
         now,
+        RESTAURANT_RESPONSE_PROJECTION,
+        { skip, limit },
       );
-    return restaurants
-      .slice(skip, skip + limit)
-      .map((restaurant) => this.mapRestaurantResponse(restaurant));
+    return restaurants.map((restaurant) =>
+      this.mapRestaurantResponse(restaurant),
+    );
   }
 
   async findById(id: string) {
@@ -150,6 +172,7 @@ export class RestaurantsService {
         },
         undefined,
         now,
+        RESTAURANT_RESPONSE_PROJECTION,
       );
 
     return restaurants.map((restaurant) =>
@@ -168,18 +191,22 @@ export class RestaurantsService {
         { $text: { $search: query } },
         { score: { $meta: 'textScore' } },
         now,
+        RESTAURANT_RESPONSE_PROJECTION,
+        { skip, limit },
       );
 
-    return restaurants
-      .slice(skip, skip + limit)
-      .map((restaurant) => this.mapRestaurantResponse(restaurant));
+    return restaurants.map((restaurant) =>
+      this.mapRestaurantResponse(restaurant),
+    );
   }
 
   async findByVendor(vendorId: string, skip: number = 0, limit: number = 10) {
     const restaurants = await this.restaurantModel
       .find({ vendorId })
+      .select(RESTAURANT_RESPONSE_PROJECTION)
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return restaurants.map((restaurant) =>
@@ -380,10 +407,7 @@ export class RestaurantsService {
       categories: restaurant.categories || [],
 
       bannerImage: restaurant.bannerImage?.secure_url
-        ? {
-            url: restaurant.bannerImage.secure_url,
-            publicId: restaurant.bannerImage.public_id,
-          }
+        ? { url: restaurant.bannerImage.secure_url }
         : undefined,
 
       location: {
@@ -395,7 +419,6 @@ export class RestaurantsService {
       reviewCount: restaurant.reviewCount,
       createdAt: restaurant.createdAt,
       updatedAt: restaurant.updatedAt,
-      serialNumber: restaurant.serialNumber,
     };
   }
 }

@@ -20,7 +20,7 @@ export const ParsedMultipartBody = createParamDecorator(
         if (typeof body[field] === 'string' && body[field].trim() !== '') {
           try {
             body[field] = JSON.parse(body[field].trim());
-          } catch (error) {
+          } catch {
             throw new BadRequestException(
               `Malformed JSON string provided for field: ${field}`,
             );

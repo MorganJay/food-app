@@ -25,6 +25,8 @@ describe('ConsumerRestaurantEligibilityService', () => {
   let userModel: { findOne: jest.Mock; find: jest.Mock };
 
   const query = (value: unknown) => ({
+    select: jest.fn().mockReturnThis(),
+    lean: jest.fn().mockReturnThis(),
     exec: jest.fn().mockResolvedValue(value),
   });
 
@@ -110,7 +112,9 @@ describe('ConsumerRestaurantEligibilityService', () => {
     );
     userModel.find.mockReturnValue(query([{ _id: 'user-1' }]));
     const restaurantQuery = {
+      select: jest.fn().mockReturnThis(),
       sort: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue([
         openRestaurant,
         { ...openRestaurant, _id: 'closed-store', isActive: false },
@@ -142,6 +146,77 @@ describe('ConsumerRestaurantEligibilityService', () => {
     expect(restaurants).toEqual([openRestaurant]);
   });
 
+  it('scans query pages until it has enough open restaurants for the requested page', async () => {
+    vendorModel.find.mockReturnValue(
+      query([{ _id: 'vendor-1', userId: 'user-1' }]),
+    );
+    userModel.find.mockReturnValue(query([{ _id: 'user-1' }]));
+
+    const skippedOffsets: number[] = [];
+    const closedRestaurants = Array.from({ length: 100 }, (_, index) => ({
+      ...openRestaurant,
+      _id: `closed-${index}`,
+      openHours: '12:00',
+      closeHours: '13:00',
+    }));
+    const makeRestaurantQuery = (result: typeof closedRestaurants) => {
+      const restaurantQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(result),
+      };
+      restaurantQuery.skip.mockImplementation((offset: number) => {
+        skippedOffsets.push(offset);
+        return restaurantQuery;
+      });
+      return restaurantQuery;
+    };
+    const firstQuery = makeRestaurantQuery(closedRestaurants);
+    const secondQuery = makeRestaurantQuery([openRestaurant]);
+    restaurantModel.find
+      .mockReturnValueOnce(firstQuery)
+      .mockReturnValueOnce(secondQuery);
+
+    const restaurants = await service.findConsumerAvailableRestaurants(
+      {},
+      undefined,
+      mondayDuringBusinessHours,
+      undefined,
+      { skip: 0, limit: 1 },
+    );
+
+    expect(restaurantModel.find).toHaveBeenCalledTimes(2);
+    expect(skippedOffsets).toEqual([0, 100]);
+    expect(restaurants).toEqual([openRestaurant]);
+  });
+
+  it('only returns vendor IDs for approved vendors with open stores', async () => {
+    vendorModel.find.mockReturnValue(
+      query([{ _id: 'vendor-1', userId: 'user-1' }]),
+    );
+    userModel.find.mockReturnValue(query([{ _id: 'user-1' }]));
+    restaurantModel.find.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([
+        { ...openRestaurant, vendorId: 'vendor-1' },
+        {
+          ...openRestaurant,
+          vendorId: 'vendor-2',
+          openHours: '12:00',
+          closeHours: '13:00',
+        },
+      ]),
+    });
+
+    await expect(
+      service.getConsumerAvailableVendorIds(mondayDuringBusinessHours),
+    ).resolves.toEqual(['vendor-1']);
+  });
+
   it('hides manually closed and out-of-hours stores', async () => {
     restaurantModel.findOne.mockReturnValue(
       query({ ...openRestaurant, isActive: false }),
@@ -164,6 +239,7 @@ describe('ConsumerRestaurantEligibilityService', () => {
 
   it('does not mask database query failures as inaccessible restaurants', async () => {
     restaurantModel.findOne.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
       exec: jest.fn().mockRejectedValue(new Error('database unavailable')),
     });
 

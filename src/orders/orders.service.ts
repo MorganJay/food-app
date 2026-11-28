@@ -385,8 +385,11 @@ export class OrdersService implements OnModuleInit {
 
     try {
       return await this.dbglService.quote(payload);
-    } catch (error:any) {
-      console.warn('[Delivery Quote Error] Failed to fetch external quote, using fallback:', error.message);
+    } catch (error: any) {
+      console.warn(
+        '[Delivery Quote Error] Failed to fetch external quote, using fallback:',
+        error.message,
+      );
       // Fallback response object so the endpoint doesn't crash:
       throw new BadGatewayException(
         'Unable to calculate delivery fee at the moment. Please try again later.',
@@ -732,7 +735,10 @@ export class OrdersService implements OnModuleInit {
     try {
       await this.dbglService.createOrder(payload);
     } catch (error: any) {
-      console.error('[DBGL API Error]', error.response?.data || error.message || error);
+      console.error(
+        '[DBGL API Error]',
+        error.response?.data || error.message || error,
+      );
 
       if (
         error instanceof BadRequestException ||
@@ -1194,7 +1200,6 @@ export class OrdersService implements OnModuleInit {
   private mapOrderResponse(order: OrderDocument): OrderResponseDto {
     return {
       _id: order._id.toString(),
-      serialNumber: order.serialNumber,
       restaurantId: order.restaurantId,
       orderReference: order.orderReference,
       user: {
@@ -1208,9 +1213,7 @@ export class OrdersService implements OnModuleInit {
         price: item.price,
         name: item.name,
         subtotal: item.subtotal || this.calculateItemSubtotal(item),
-        image: item.image?.url
-          ? { url: item.image.url, publicId: item.image.publicId }
-          : undefined,
+        image: item.image?.url ? { url: item.image.url } : undefined,
         selectedChoices: ((item as any).selectedChoices || []).map(
           (choice: any) => ({
             groupName: choice.groupName || 'Options',

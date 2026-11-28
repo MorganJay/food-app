@@ -87,12 +87,6 @@ export class CartItemImageDto {
     description: 'Secure URL of the image asset',
   })
   url: string;
-
-  @ApiPropertyOptional({
-    example: 'cloudinary_id_abc123',
-    description: 'Cloudinary storage unique resource identifier',
-  })
-  publicId?: string;
 }
 
 class CartItemResponseDto {
@@ -146,12 +140,6 @@ export class CartResponseDto {
     description: 'Cart ID',
   })
   id: string;
-
-  @ApiProperty({
-    example: 1,
-    description: 'Auto-generated serial number',
-  })
-  serialNumber: number;
 
   @ApiProperty({
     example: '66b1f7c3a12d4e5f67890999',

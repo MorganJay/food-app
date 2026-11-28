@@ -217,6 +217,15 @@ export class UpdateProductDto {
   choiceGroups?: ChoiceGroupDto[];
 }
 
+export class ProductResponseImageDto {
+  @ApiProperty({
+    description: 'Secure Cloudinary URL of the product photo',
+    example:
+      'https://res.cloudinary.com/demo/image/upload/v1234/products/burger.jpg',
+  })
+  url: string;
+}
+
 export class ProductResponseDto {
   @ApiProperty({ example: '67ab12cd34ef56gh78ij90kl' })
   id: string;
@@ -239,8 +248,8 @@ export class ProductResponseDto {
   @ApiPropertyOptional({ example: 'Fast Food' })
   category?: string;
 
-  @ApiPropertyOptional({ type: ProductImageDto })
-  image?: ProductImageDto;
+  @ApiPropertyOptional({ type: ProductResponseImageDto })
+  image?: ProductResponseImageDto;
 
   @ApiPropertyOptional({ example: true })
   isAvailable?: boolean;
@@ -253,9 +262,6 @@ export class ProductResponseDto {
 
   @ApiProperty()
   updatedAt: Date;
-
-  @ApiProperty({ example: 1 })
-  serialNumber: number;
 
   @ApiProperty({ type: [ChoiceGroupDto] })
   choiceGroups: ChoiceGroupDto[];

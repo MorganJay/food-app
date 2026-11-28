@@ -162,7 +162,13 @@ describe('RestaurantsService', () => {
 
     expect(
       consumerEligibility.findConsumerAvailableRestaurants,
-    ).toHaveBeenCalledWith({}, undefined, new Date('2026-03-23T09:00:00.000Z'));
+    ).toHaveBeenCalledWith(
+      {},
+      undefined,
+      new Date('2026-03-23T09:00:00.000Z'),
+      expect.any(Object),
+      { skip: 0, limit: 10 },
+    );
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe('Verified Restaurant');
   });
@@ -178,6 +184,8 @@ describe('RestaurantsService', () => {
       { $text: { $search: 'amala' } },
       { score: { $meta: 'textScore' } },
       expect.any(Date),
+      expect.any(Object),
+      { skip: 0, limit: 10 },
     );
     expect(result).toEqual([]);
   });

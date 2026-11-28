@@ -11,12 +11,6 @@ export class ConsumerResponseDto {
   @ApiProperty()
   favorites: string[];
 
-  @ApiProperty({
-    example: [],
-    description: 'List of order IDs or order objects depending on schema',
-  })
-  orderHistory: any[];
-
   @ApiPropertyOptional({
     description: 'Saved delivery addresses for the consumer',
   })
@@ -27,9 +21,6 @@ export class ConsumerResponseDto {
 
   @ApiProperty()
   updatedAt: Date;
-
-  @ApiProperty({ example: 1 })
-  serialNumber: number;
 }
 
 export class ToggleFavoriteDto {

@@ -13,7 +13,7 @@ import { Order, OrderSchema } from 'src/schemas/Order.schema';
   imports: [
     MongooseModule.forFeature([
       { name: DeliveryOrder.name, schema: DeliveryOrderSchema },
-      { name: Order.name, schema: OrderSchema }
+      { name: Order.name, schema: OrderSchema },
     ]),
   ],
   providers: [DeliveryOrdersService, DbglService],

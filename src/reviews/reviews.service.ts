@@ -5,10 +5,11 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Review, ReviewDocument } from '../schemas/Review.schema';
 import { Product, ProductDocument } from '../schemas/Product.schema';
 import { Vendor, VendorDocument } from '../schemas/Vendor.schema';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
 
 @Injectable()
 export class ReviewsService {
@@ -16,6 +17,7 @@ export class ReviewsService {
     @InjectModel(Review.name) private reviewModel: Model<ReviewDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
     @InjectModel(Vendor.name) private vendorModel: Model<VendorDocument>,
+    private readonly consumerEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   async create(userId: string, reviewData: any) {
@@ -35,22 +37,52 @@ export class ReviewsService {
   }
 
   async findByProduct(productId: string, skip: number = 0, limit: number = 20) {
+    if (!Types.ObjectId.isValid(productId)) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const product = await this.productModel
+      .findOne({
+        _id: productId,
+        isAvailable: { $ne: false },
+        isDeleted: { $ne: true },
+      })
+      .select('restaurantId')
+      .lean()
+      .exec();
+    if (!product) throw new NotFoundException('Product not found');
+    await this.consumerEligibility.assertConsumerAvailable(
+      product.restaurantId.toString(),
+    );
+
     const reviews = await this.reviewModel
-      .find({ productId, isDeleted: false })
+      .find({ productId, isDeleted: { $ne: true } })
+      .select(
+        '_id userId vendorId productId rating comment createdAt updatedAt',
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return reviews.map((review) => this.mapReviewResponse(review));
   }
 
   async findByVendor(vendorId: string, skip: number = 0, limit: number = 20) {
+    if (!Types.ObjectId.isValid(vendorId)) {
+      throw new NotFoundException('Vendor not found');
+    }
+    await this.consumerEligibility.assertConsumerAvailableVendor(vendorId);
     const reviews = await this.reviewModel
-      .find({ vendorId, isDeleted: false })
+      .find({ vendorId, isDeleted: { $ne: true } })
+      .select(
+        '_id userId vendorId productId rating comment createdAt updatedAt',
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return reviews.map((review) => this.mapReviewResponse(review));
@@ -58,10 +90,14 @@ export class ReviewsService {
 
   async findByUser(userId: string, skip: number = 0, limit: number = 20) {
     const reviews = await this.reviewModel
-      .find({ userId, isDeleted: false })
+      .find({ userId, isDeleted: { $ne: true } })
+      .select(
+        '_id userId vendorId productId rating comment createdAt updatedAt',
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return reviews.map((review) => this.mapReviewResponse(review));
@@ -181,22 +217,15 @@ export class ReviewsService {
     }
   }
 
-  private mapReviewResponse(review: ReviewDocument) {
+  private mapReviewResponse(review: any) {
     return {
       id: review._id.toString(),
-      serialNumber: review.serialNumber,
       userId: review.userId,
       vendorId: review.vendorId,
       productId: review.productId,
 
       rating: review.rating,
       comment: review.comment,
-
-      reports: review.reports.map((r) => ({
-        vendorId: r.vendorId,
-        reason: r.reason,
-        createdAt: r.createdAt,
-      })),
 
       createdAt: review.createdAt,
       updatedAt: review.updatedAt,

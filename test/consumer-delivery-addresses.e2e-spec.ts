@@ -14,7 +14,7 @@ import { UserRole } from '../src/schemas/User.schema';
 describe('Consumer Delivery Addresses API (e2e)', () => {
   let app: INestApplication;
   const addressService = {
-    findByConsumer: jest.fn(),
+    findByUser: jest.fn(),
     findById: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -101,13 +101,13 @@ describe('Consumer Delivery Addresses API (e2e)', () => {
 
   it('lists delivery addresses via GET /consumers/addresses', async () => {
     const payload = [{ id: 'addr1', label: 'Home' }];
-    addressService.findByConsumer.mockResolvedValue(payload);
+    addressService.findByUser.mockResolvedValue(payload);
 
     const response = await request(app.getHttpServer())
       .get('/consumers/addresses')
       .expect(200);
 
-    expect(addressService.findByConsumer).toHaveBeenCalledWith('consumer-test');
+    expect(addressService.findByUser).toHaveBeenCalledWith('consumer-test');
     expect(response.body).toEqual(payload);
   });
 

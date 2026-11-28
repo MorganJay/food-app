@@ -7,6 +7,11 @@ import { Vendor, VendorDocument } from '../schemas/Vendor.schema';
 import { User, UserDocument, UserRole } from '../schemas/User.schema';
 import { isRestaurantCurrentlyOpen } from './restaurant-availability';
 
+interface RestaurantPage {
+  skip: number;
+  limit: number;
+}
+
 @Injectable()
 export class ConsumerRestaurantEligibilityService {
   constructor(
@@ -22,12 +27,13 @@ export class ConsumerRestaurantEligibilityService {
     return this.configService.get<string>('STORE_TIMEZONE') || 'Africa/Lagos';
   }
 
-  private async getEligibleVendorIds(): Promise<string[]> {
+  async getEligibleVendorIds(): Promise<string[]> {
     const vendors = await this.vendorModel
       .find(
         { isVerified: true, isDeleted: { $ne: true } },
         { _id: 1, userId: 1 },
       )
+      .lean()
       .exec();
     if (vendors.length === 0) return [];
 
@@ -41,6 +47,7 @@ export class ConsumerRestaurantEligibilityService {
         },
         { _id: 1 },
       )
+      .lean()
       .exec();
     const activeUserIds = new Set(
       activeVendorUsers.map((user) => user._id.toString()),
@@ -56,33 +63,171 @@ export class ConsumerRestaurantEligibilityService {
     baseFilter: Record<string, unknown> = {},
     sort?: Record<string, any>,
     now: Date = new Date(),
-  ): Promise<RestaurantDocument[]> {
+    projection?: Record<string, 1>,
+    page?: RestaurantPage,
+  ): Promise<any[]> {
     const vendorIds = await this.getEligibleVendorIds();
     if (vendorIds.length === 0) return [];
 
-    const query = this.restaurantModel.find({
-      ...baseFilter,
-      isActive: true,
-      isDeleted: { $ne: true },
-      vendorId: { $in: vendorIds },
-    });
-    if (sort) query.sort(sort);
-
-    const restaurants = await query.exec();
-    const timeZone = this.getStoreTimeZone();
-
-    return restaurants.filter((restaurant) =>
-      isRestaurantCurrentlyOpen(restaurant, now, timeZone),
+    return this.findAvailableRestaurantsForVendors(
+      baseFilter,
+      sort,
+      now,
+      projection,
+      vendorIds,
+      page,
     );
   }
 
-  async getConsumerAvailableRestaurantIds(now: Date = new Date()) {
+  private async findAvailableRestaurantsForVendors(
+    baseFilter: Record<string, unknown>,
+    sort: Record<string, any> | undefined,
+    now: Date,
+    projection: Record<string, 1> | undefined,
+    vendorIds: string[],
+    page?: RestaurantPage,
+  ): Promise<any[]> {
+    const filter = { ...baseFilter };
+    const requestedVendorId = filter.vendorId;
+    delete filter.vendorId;
+
+    const timeZone = this.getStoreTimeZone();
+    const queryFilter = {
+      ...filter,
+      isActive: true,
+      isDeleted: { $ne: true },
+      vendorId: {
+        $in: vendorIds,
+        ...(typeof requestedVendorId === 'string'
+          ? { $eq: requestedVendorId }
+          : {}),
+      },
+    };
+    const buildQuery = () => {
+      const query = this.restaurantModel
+        .find(queryFilter)
+        .select(projection || {});
+      if (sort) query.sort(sort);
+      return query;
+    };
+    const isOpen = (restaurant: RestaurantDocument) =>
+      isRestaurantCurrentlyOpen(restaurant, now, timeZone);
+
+    if (!page) {
+      const restaurants = await buildQuery().lean().exec();
+      return restaurants.filter(isOpen);
+    }
+
+    const skip = Number.isFinite(page.skip) ? Math.max(0, page.skip) : 0;
+    const limit = Number.isFinite(page.limit)
+      ? Math.min(100, Math.max(0, page.limit))
+      : 0;
+    const requiredCount = skip + limit;
+    if (requiredCount === 0) return [];
+
+    const batchSize = 100;
+    const availableRestaurants = [];
+    let scannedCount = 0;
+
+    while (availableRestaurants.length < requiredCount) {
+      const restaurants = await buildQuery()
+        .skip(scannedCount)
+        .limit(batchSize)
+        .lean()
+        .exec();
+      scannedCount += restaurants.length;
+      availableRestaurants.push(...restaurants.filter(isOpen));
+
+      if (restaurants.length < batchSize) break;
+    }
+
+    return availableRestaurants.slice(skip, requiredCount);
+  }
+
+  async getConsumerAvailableRestaurantIds(
+    restaurantIds?: string[],
+    now: Date = new Date(),
+  ) {
+    if (restaurantIds && restaurantIds.length === 0) return [];
+    const restaurants = await this.findConsumerAvailableRestaurants(
+      restaurantIds ? { _id: { $in: restaurantIds } } : {},
+      undefined,
+      now,
+      {
+        _id: 1,
+        isActive: 1,
+        workingDays: 1,
+        openHours: 1,
+        closeHours: 1,
+      },
+    );
+    return restaurants.map((restaurant) => restaurant._id.toString());
+  }
+
+  async getConsumerAvailableVendorIds(now: Date = new Date()) {
     const restaurants = await this.findConsumerAvailableRestaurants(
       {},
       undefined,
       now,
+      {
+        vendorId: 1,
+        isActive: 1,
+        workingDays: 1,
+        openHours: 1,
+        closeHours: 1,
+      },
     );
-    return restaurants.map((restaurant) => restaurant._id.toString());
+    return [...new Set(restaurants.map((restaurant) => restaurant.vendorId))];
+  }
+
+  async assertConsumerAvailableVendor(
+    vendorId: string,
+    now: Date = new Date(),
+  ): Promise<any> {
+    const vendor = await this.vendorModel
+      .findOne({
+        _id: vendorId,
+        isVerified: true,
+        isDeleted: { $ne: true },
+      })
+      .select(
+        '_id userId businessName description image.secure_url location address workingDays avgRating reviewsCount orderType isVerified createdAt updatedAt',
+      )
+      .lean()
+      .exec();
+
+    if (!vendor) throw new NotFoundException('Vendor not found');
+
+    const vendorUser = await this.userModel
+      .findOne({
+        _id: vendor.userId,
+        role: UserRole.VENDOR,
+        isActive: { $ne: false },
+        isDeleted: { $ne: true },
+      })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+    if (!vendorUser) throw new NotFoundException('Vendor not found');
+
+    const restaurants = await this.findAvailableRestaurantsForVendors(
+      { vendorId },
+      undefined,
+      now,
+      {
+        _id: 1,
+        isActive: 1,
+        workingDays: 1,
+        openHours: 1,
+        closeHours: 1,
+      },
+      [vendorId],
+    );
+    if (restaurants.length === 0) {
+      throw new NotFoundException('Vendor not found');
+    }
+
+    return vendor;
   }
 
   async assertConsumerAvailable(
@@ -95,6 +240,9 @@ export class ConsumerRestaurantEligibilityService {
 
     const restaurant = await this.restaurantModel
       .findOne({ _id: restaurantId, isDeleted: { $ne: true } })
+      .select(
+        '_id name description vendorId bannerImage categories workingDays orderType isActive openHours closeHours address location rating reviewCount createdAt updatedAt',
+      )
       .exec();
     if (
       !restaurant ||
@@ -109,6 +257,8 @@ export class ConsumerRestaurantEligibilityService {
         isVerified: true,
         isDeleted: { $ne: true },
       })
+      .select('_id userId')
+      .lean()
       .exec();
     if (!vendor) throw new NotFoundException('Restaurant not found');
 
@@ -119,6 +269,8 @@ export class ConsumerRestaurantEligibilityService {
         isActive: { $ne: false },
         isDeleted: { $ne: true },
       })
+      .select({ _id: 1 })
+      .lean()
       .exec();
     if (!vendorUser) throw new NotFoundException('Restaurant not found');
 

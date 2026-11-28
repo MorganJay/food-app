@@ -8,7 +8,7 @@ export class DummyEmailProvider implements EmailProvider {
     return { success: true, messageId: `dummy-email-${Date.now()}` };
   }
 
-  async sendEmail(email: string, subject: string, body: string) {
+  async sendEmail(email: string, subject: string) {
     console.log(`[Dummy Email] to ${email}: ${subject}`);
     return { success: true, messageId: `dummy-email-${Date.now()}` };
   }

@@ -13,6 +13,7 @@ import { Bank, BankSchema } from 'src/schemas/Bank.schema';
 import { Order, OrderSchema } from 'src/schemas/Order.schema';
 import { Restaurant, RestaurantSchema } from 'src/schemas/Restaurant.schema';
 import { OrdersModule } from 'src/orders/orders.module';
+import { ConsumerRestaurantEligibilityModule } from '../restaurants/consumer-restaurant-eligibility.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { OrdersModule } from 'src/orders/orders.module';
       { name: Restaurant.name, schema: RestaurantSchema },
     ]),
     OrdersModule,
+    ConsumerRestaurantEligibilityModule,
   ],
   providers: [VendorsService, VendorBankAccountService],
   controllers: [VendorsController, VendorBankAccountController],

@@ -240,7 +240,6 @@ export class CartsService {
   private mapCartResponse(cart: CartDocument): CartResponseDto {
     return {
       id: cart._id.toString(),
-      serialNumber: cart.serialNumber,
       restaurantId: cart.restaurantId,
 
       items: cart.items.map((item) => ({
@@ -249,12 +248,7 @@ export class CartsService {
         price: item.price,
         name: item.name,
         subtotal: item.subtotal || this.calculateItemSubtotal(item), // Fallback calculation if database has legacy items
-        image: item.image?.url
-          ? {
-              url: item.image.url,
-              publicId: item.image.publicId,
-            }
-          : undefined,
+        image: item.image?.url ? { url: item.image.url } : undefined,
         selectedChoices: ((item as any).selectedChoices || []).map(
           (choice: any) => ({
             groupName: choice.groupName || 'Options',

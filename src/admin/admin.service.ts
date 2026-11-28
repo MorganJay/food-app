@@ -19,10 +19,11 @@ export class AdminService {
 
   async getAllUsers(skip: number = 0, limit: number = 20) {
     return this.userModel
-      .find({})
+      .find({ isDeleted: { $ne: true } })
       .select('-password -__v')
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
   }
 
@@ -44,6 +45,7 @@ export class AdminService {
       .find({ isVerified: false })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
   }
 
@@ -54,7 +56,7 @@ export class AdminService {
   }
 
   async getOnlineRiders() {
-    return this.riderModel.find({ isOnline: true }).exec();
+    return this.riderModel.find({ isOnline: true }).lean().exec();
   }
 
   async getAllPayments(skip: number = 0, limit: number = 20) {
@@ -63,6 +65,7 @@ export class AdminService {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
   }
 
@@ -78,6 +81,7 @@ export class AdminService {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
   }
 
@@ -103,7 +107,7 @@ export class AdminService {
   async deleteUser(userId: string) {
     return this.userModel.findByIdAndUpdate(
       userId,
-      { isDeleted: true, deletedAt: new Date() },
+      { isDeleted: true, isActive: false, deletedAt: new Date() },
       { new: true },
     );
   }

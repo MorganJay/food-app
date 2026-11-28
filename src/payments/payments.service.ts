@@ -43,7 +43,7 @@ export class PaymentsService {
     gateway: PaymentGateway = PaymentGateway.PAYSTACK,
   ) {
     const order = await this.orderModel
-      .findOne({ _id: orderId, isDeleted: false })
+      .findOne({ _id: orderId, isDeleted: { $ne: true } })
       .exec();
 
     if (!order) {
@@ -73,7 +73,7 @@ export class PaymentsService {
         status: {
           $in: [PaymentStatus.PENDING, PaymentStatus.COMPLETED],
         },
-        isDeleted: false,
+        isDeleted: { $ne: true },
       })
       .exec();
 
@@ -165,10 +165,14 @@ export class PaymentsService {
     };
   }
 
-  async verify(transactionRef: string) {
+  async verify(transactionRef: string, userId?: string) {
     // Fetch payment
     const payment = await this.paymentModel
-      .findOne({ transactionRef, isDeleted: false })
+      .findOne({
+        transactionRef,
+        isDeleted: { $ne: true },
+        ...(userId ? { userId } : {}),
+      })
       .exec();
 
     if (!payment) {
@@ -209,12 +213,12 @@ export class PaymentsService {
 
         // Strict security assertions
         if (paystackData.amount !== expectedAmountInKobo) {
-          await this.markPaymentFailed(payment, 'Amount mismatch');
+          await this.markPaymentFailed(payment);
           throw new BadRequestException('Transaction amount mismatch');
         }
 
         if (paystackData.currency !== 'NGN') {
-          await this.markPaymentFailed(payment, 'Currency mismatch');
+          await this.markPaymentFailed(payment);
           throw new BadRequestException('Transaction currency mismatch');
         }
 
@@ -247,7 +251,7 @@ export class PaymentsService {
 
         return this.mapPaymentResponse(updatedPayment);
       } else {
-        await this.markPaymentFailed(payment, 'Paystack transaction failed');
+        await this.markPaymentFailed(payment);
         throw new BadRequestException('Payment was not successful on Paystack');
       }
     } catch (error) {
@@ -257,7 +261,7 @@ export class PaymentsService {
     }
   }
 
-  private async markPaymentFailed(payment: PaymentDocument, reason: string) {
+  private async markPaymentFailed(payment: PaymentDocument) {
     payment.status = PaymentStatus.FAILED;
     await payment.save();
 
@@ -281,10 +285,14 @@ export class PaymentsService {
 
   async getHistory(userId: string, skip: number = 0, limit: number = 20) {
     const payments = await this.paymentModel
-      .find({ userId, isDeleted: false })
+      .find({ userId, isDeleted: { $ne: true } })
+      .select(
+        '_id orderId amount currency paymentMethod gateway transactionRef status createdAt updatedAt',
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return payments.map((payment) => this.mapPaymentResponse(payment));
@@ -299,7 +307,9 @@ export class PaymentsService {
   }
 
   async requestRefund(id: string, userId: string) {
-    const payment = await this.paymentModel.findById(id).exec();
+    const payment = await this.paymentModel
+      .findOne({ _id: id, isDeleted: { $ne: true } })
+      .exec();
     if (!payment) {
       throw new NotFoundException(`Payment with ID ${id} not found`);
     }
@@ -399,7 +409,7 @@ export class PaymentsService {
 
   async findById(id: string) {
     const payment = await this.paymentModel
-      .findOne({ _id: id, isDeleted: false })
+      .findOne({ _id: id, isDeleted: { $ne: true } })
       .exec();
     if (!payment) {
       throw new NotFoundException(`Payment with ID ${id} not found`);
@@ -409,7 +419,7 @@ export class PaymentsService {
 
   async cancelByReference(reference: string, userId: string) {
     const payment = await this.paymentModel
-      .findOne({ transactionRef: reference, isDeleted: false })
+      .findOne({ transactionRef: reference, isDeleted: { $ne: true } })
       .exec();
 
     if (!payment) {
@@ -482,7 +492,7 @@ export class PaymentsService {
       if (transactionRef) {
         const existingPayment = await this.paymentModel.findOne({
           transactionRef,
-          isDeleted: false,
+          isDeleted: { $ne: true },
         });
 
         if (
@@ -495,7 +505,7 @@ export class PaymentsService {
 
         try {
           await this.verify(transactionRef);
-        } catch (error) {
+        } catch {
           console.log(
             `Webhook handled event ${event} for ref: ${transactionRef}`,
           );
@@ -510,7 +520,7 @@ export class PaymentsService {
       if (transactionRef) {
         const payment = await this.paymentModel.findOne({
           transactionRef,
-          isDeleted: false,
+          isDeleted: { $ne: true },
         });
 
         if (payment && payment.status !== PaymentStatus.REFUNDED) {
@@ -568,14 +578,12 @@ export class PaymentsService {
     return {
       id: payment._id?.toString() || payment.id,
       orderId: payment.orderId,
-      userId: payment.userId,
       amount: payment.amount,
       currency: payment.currency,
       paymentMethod: payment.paymentMethod,
       gateway: payment.gateway,
       transactionRef: payment.transactionRef,
       status: payment.status,
-      serialNumber: payment.serialNumber,
       createdAt: payment.createdAt,
       updatedAt: payment.updatedAt,
     };

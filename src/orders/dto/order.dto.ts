@@ -91,9 +91,6 @@ export class CreateOrderDto {
 export class OrderItemImageDto {
   @ApiProperty({ example: 'https://cloudinary.com/image.png' })
   url: string;
-
-  @ApiPropertyOptional({ example: 'cloudinary_id_abc123' })
-  publicId?: string;
 }
 
 export class OrderItemResponseDto {
@@ -139,9 +136,6 @@ export class OrderUserDto {
 export class OrderResponseDto {
   @ApiProperty({ example: '669a3b608d2f5a11b8c9e010' })
   _id: string;
-
-  @ApiProperty({ example: 10024 })
-  serialNumber: number;
 
   @ApiProperty({ example: '669a3aef8d2f5a11b8c9e002' })
   restaurantId: string;
@@ -192,12 +186,18 @@ export class OrderResponseDto {
   @IsString()
   deliveryPin?: string;
 
-  @ApiPropertyOptional({ example: 'John Rider', description: 'Assigned delivery rider name' })
+  @ApiPropertyOptional({
+    example: 'John Rider',
+    description: 'Assigned delivery rider name',
+  })
   @IsOptional()
   @IsString()
   riderName?: string;
 
-  @ApiPropertyOptional({ example: '+2348011112222', description: 'Assigned delivery rider phone' })
+  @ApiPropertyOptional({
+    example: '+2348011112222',
+    description: 'Assigned delivery rider phone',
+  })
   @IsOptional()
   @IsString()
   riderPhone?: string;

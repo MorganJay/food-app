@@ -36,6 +36,8 @@ describe('ProductsService consumer menu access', () => {
       isAvailable: true,
     };
     productModel.findOne.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue(product),
     });
 
@@ -50,6 +52,8 @@ describe('ProductsService consumer menu access', () => {
 
   it('does not return an item from an inaccessible restaurant', async () => {
     productModel.findOne.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue({
         _id: { toString: () => productId },
         restaurantId: 'closed-restaurant',
@@ -78,8 +82,10 @@ describe('ProductsService consumer menu access', () => {
 
   it('keeps menu management reads available to authorized admins', async () => {
     const query = {
+      select: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue([
         {
           _id: { toString: () => productId },

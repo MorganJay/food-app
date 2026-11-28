@@ -16,6 +16,10 @@ import { RestaurantsController } from '../src/restaurants/restaurants.controller
 import { RestaurantsService } from '../src/restaurants/restaurants.service';
 import { RolesGuard } from '../src/auth/roles.guard';
 import { UserRole } from '../src/schemas/User.schema';
+import { VendorsController } from '../src/vendors/vendors.controller';
+import { VendorsService } from '../src/vendors/vendors.service';
+import { ReviewsController } from '../src/reviews/reviews.controller';
+import { ReviewsService } from '../src/reviews/reviews.service';
 
 describe('Consumer menu access API (e2e)', () => {
   let app: INestApplication;
@@ -41,6 +45,14 @@ describe('Consumer menu access API (e2e)', () => {
   };
   const dbglService = { createOrder: jest.fn() };
   const deliveryOrdersService = {};
+  const vendorsService = {
+    listAll: jest.fn(),
+    findById: jest.fn(),
+  };
+  const reviewsService = {
+    findByProduct: jest.fn(),
+    findByVendor: jest.fn(),
+  };
 
   const mockJwtGuard = {
     canActivate: (context) => {
@@ -58,6 +70,8 @@ describe('Consumer menu access API (e2e)', () => {
       controllers: [
         RestaurantsController,
         ProductsController,
+        VendorsController,
+        ReviewsController,
         CartsController,
         OrdersController,
         DeliveryOrdersController,
@@ -65,6 +79,8 @@ describe('Consumer menu access API (e2e)', () => {
       providers: [
         { provide: RestaurantsService, useValue: restaurantsService },
         { provide: ProductsService, useValue: productsService },
+        { provide: VendorsService, useValue: vendorsService },
+        { provide: ReviewsService, useValue: reviewsService },
         { provide: CartsService, useValue: cartsService },
         { provide: OrdersService, useValue: ordersService },
         { provide: OrdersGateway, useValue: ordersGateway },
@@ -113,6 +129,32 @@ describe('Consumer menu access API (e2e)', () => {
       .expect(404);
     await request(app.getHttpServer())
       .get('/api/v1/products/restaurant/64f123abc1234567890efabc')
+      .expect(404);
+  });
+
+  it('returns 404 for public vendor details when the store is unavailable', async () => {
+    vendorsService.findById.mockRejectedValue(
+      new NotFoundException('Vendor not found'),
+    );
+
+    await request(app.getHttpServer())
+      .get('/api/v1/vendors/64f123abc1234567890efabc')
+      .expect(404);
+  });
+
+  it('returns 404 for reviews belonging to an unavailable vendor or store', async () => {
+    reviewsService.findByProduct.mockRejectedValue(
+      new NotFoundException('Product not found'),
+    );
+    reviewsService.findByVendor.mockRejectedValue(
+      new NotFoundException('Vendor not found'),
+    );
+
+    await request(app.getHttpServer())
+      .get('/api/v1/reviews/product/64f123abc1234567890efabc')
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/api/v1/reviews/vendor/64f123abc1234567890efabc')
       .expect(404);
   });
 

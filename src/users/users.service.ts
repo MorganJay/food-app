@@ -8,7 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomBytes } from 'crypto';
 
 import { RegisterDto } from '../auth/dto/register.dto';
-import { User, UserDocument } from '../schemas/User.schema';
+import { User, UserDocument, UserRole } from '../schemas/User.schema';
 import {
   UpdateAvatarDto,
   UpdateUserProfileDto,
@@ -16,6 +16,15 @@ import {
 } from './dto/users.dto';
 import { hashPassword, verifyPassword } from '../common/password.util';
 import { deleteFromCloudinary } from 'src/common/utils/cloudinary.util';
+
+interface UserAuthLookup {
+  id: string;
+  phoneNumber: string;
+  email: string;
+  role: UserRole;
+  isActive?: boolean;
+  isDeleted?: boolean;
+}
 
 @Injectable()
 export class UsersService {
@@ -65,12 +74,21 @@ export class UsersService {
     return this.mapUserResponse(savedUser);
   }
 
-  async findByPhoneNumber(
-    phoneNumber: string,
-  ): Promise<UserResponseDto | null> {
-    const user = await this.userModel.findOne({ phoneNumber }).exec();
+  async findByPhoneNumber(phoneNumber: string): Promise<UserAuthLookup | null> {
+    const user = await this.userModel
+      .findOne({ phoneNumber })
+      .select('_id phoneNumber email role isActive isDeleted')
+      .lean()
+      .exec();
     if (!user) return null;
-    return this.mapUserResponse(user);
+    return {
+      id: user._id.toString(),
+      phoneNumber: user.phoneNumber,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+      isDeleted: user.isDeleted,
+    };
   }
 
   async findById(id: string) {
@@ -197,7 +215,7 @@ export class UsersService {
       return {
         avatar: user.avatar.secure_url,
       };
-    } catch (error) {
+    } catch {
       throw new BadRequestException(
         'Failed to process user avatar update payload.',
       );
@@ -237,7 +255,6 @@ export class UsersService {
       isPhoneVerified: user.isPhoneVerified,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
-      serialNumber: user.serialNumber,
     };
   }
 }

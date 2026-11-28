@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types, Schema as MongooseSchema } from 'mongoose';
+import { HydratedDocument } from 'mongoose';
 import { BaseEntity } from './BaseEntity';
 
 export type VendorBankAccountDocument = HydratedDocument<VendorBankAccount>;

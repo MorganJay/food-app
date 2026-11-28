@@ -11,21 +11,23 @@ import {
   DeliveryAddressDocument,
 } from '../schemas/DeliveryAddress.schema';
 import { ConsumerResponseDto } from './dto/consumers.dto';
-import { Restaurant, RestaurantDocument } from 'src/schemas/Restaurant.schema';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
 
 @Injectable()
 export class ConsumersService {
   constructor(
     @InjectModel(Consumer.name) private consumerModel: Model<ConsumerDocument>,
-    // @InjectModel(Vendor.name) private vendorModel: Model<Vendor>,
-    @InjectModel(Restaurant.name)
-    private restaurantModel: Model<RestaurantDocument>,
     @InjectModel(DeliveryAddress.name)
     private addressModel: Model<DeliveryAddressDocument>,
+    private readonly consumerEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   async getProfile(userId: string) {
-    let consumer = await this.consumerModel.findOne({ userId }).exec();
+    let consumer: any = await this.consumerModel
+      .findOne({ userId })
+      .select('_id userId favorites createdAt updatedAt')
+      .lean()
+      .exec();
     if (!consumer) {
       consumer = await this.consumerModel.create({
         userId,
@@ -34,23 +36,53 @@ export class ConsumersService {
       });
     }
     const addresses = await this.addressModel
-      .find({ userId, isDeleted: false })
+      .find({ userId, isDeleted: { $ne: true } })
+      .select(
+        '_id label addressLine city state postalCode country location instructions isDefault createdAt updatedAt',
+      )
       .sort({ isDefault: -1, updatedAt: -1 })
+      .lean()
       .exec();
-    return this.mapConsumerResponse(consumer, addresses);
+    const availableFavorites =
+      await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+        consumer.favorites || [],
+      );
+    return this.mapConsumerResponse(consumer, addresses, availableFavorites);
   }
 
   async updateProfile(userId: string, updateData: any) {
+    if (updateData.favorites !== undefined) {
+      const availableFavorites =
+        await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+          updateData.favorites,
+        );
+      const availableFavoriteSet = new Set(availableFavorites);
+      if (
+        updateData.favorites.some((id: string) => !availableFavoriteSet.has(id))
+      ) {
+        throw new NotFoundException('Restaurant not found');
+      }
+    }
+
     const consumer = await this.consumerModel
       .findOneAndUpdate({ userId }, updateData, { new: true, upsert: true })
       .exec();
 
-    return this.mapConsumerResponse(consumer);
+    const availableFavorites =
+      await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+        consumer.favorites || [],
+      );
+    return this.mapConsumerResponse(consumer, [], availableFavorites);
   }
 
   async toggleFavorite(userId: string, restaurantId: string) {
+    if (!mongoose.Types.ObjectId.isValid(restaurantId)) {
+      throw new BadRequestException('Invalid restaurantId');
+    }
+
     const consumer = await this.consumerModel.findOne({ userId }).exec();
     if (!consumer) {
+      await this.consumerEligibility.assertConsumerAvailable(restaurantId);
       const newConsumer = await this.consumerModel.create({
         userId,
         favorites: [restaurantId],
@@ -59,28 +91,22 @@ export class ConsumersService {
       return this.mapConsumerResponse(newConsumer);
     }
 
-    if (!mongoose.Types.ObjectId.isValid(restaurantId)) {
-      throw new BadRequestException('Invalid restaurantId');
-    }
-
-    const restaurantExists = await this.restaurantModel
-      .findById(restaurantId)
-      .exec();
-    if (!restaurantExists) {
-      throw new NotFoundException('Restaurant not found');
-    }
-
     const isFavorited = consumer.favorites.includes(restaurantId);
     if (isFavorited) {
       consumer.favorites = consumer.favorites.filter(
         (id) => id !== restaurantId,
       );
     } else {
+      await this.consumerEligibility.assertConsumerAvailable(restaurantId);
       consumer.favorites.push(restaurantId);
     }
     await consumer.save();
 
-    return this.mapConsumerResponse(consumer);
+    const availableFavorites =
+      await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+        consumer.favorites,
+      );
+    return this.mapConsumerResponse(consumer, [], availableFavorites);
   }
 
   // async toggleFavorite(userId: string, vendorId: string) {
@@ -125,13 +151,14 @@ export class ConsumersService {
   private mapConsumerResponse(
     consumer: any,
     addresses: any[] = [],
+    availableFavoriteIds: string[] = consumer.favorites || [],
   ): ConsumerResponseDto & { addresses?: any[] } {
     return {
       id: consumer._id.toString(),
       userId: consumer.userId,
-      favorites: consumer.favorites || [],
-      orderHistory: consumer.orderHistory || [],
-      serialNumber: consumer.serialNumber,
+      favorites: (consumer.favorites || []).filter((id) =>
+        availableFavoriteIds.includes(id.toString()),
+      ),
       createdAt: consumer.createdAt,
       updatedAt: consumer.updatedAt,
       addresses: addresses.map((address) => ({
@@ -146,7 +173,6 @@ export class ConsumersService {
         location: address.location,
         instructions: address.instructions,
         isDefault: address.isDefault,
-        serialNumber: address.serialNumber,
         createdAt: address.createdAt,
         updatedAt: address.updatedAt,
       })),

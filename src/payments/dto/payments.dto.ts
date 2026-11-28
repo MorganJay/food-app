@@ -58,9 +58,6 @@ export class PaymentResponseDto {
   orderId: string;
 
   @ApiProperty()
-  userId: string;
-
-  @ApiProperty()
   amount: number;
 
   @ApiProperty()
@@ -71,6 +68,9 @@ export class PaymentResponseDto {
 
   @ApiProperty({ enum: PaymentGateway })
   gateway: PaymentGateway;
+
+  @ApiProperty()
+  transactionRef: string;
 
   @ApiProperty({ enum: PaymentStatus })
   status: PaymentStatus;

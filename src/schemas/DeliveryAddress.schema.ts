@@ -6,7 +6,7 @@ export type DeliveryAddressDocument = HydratedDocument<DeliveryAddress>;
 
 @Schema({ timestamps: true })
 export class DeliveryAddress extends BaseEntity {
-  @Prop({ required: true, index: true })
+  @Prop({ required: true })
   userId: string;
 
   @Prop({ required: true })
@@ -39,6 +39,13 @@ export class DeliveryAddress extends BaseEntity {
 
 export const DeliveryAddressSchema =
   SchemaFactory.createForClass(DeliveryAddress);
+
+DeliveryAddressSchema.index({
+  userId: 1,
+  isDeleted: 1,
+  isDefault: -1,
+  updatedAt: -1,
+});
 
 DeliveryAddressSchema.pre('save', async function (next) {
   if (this.isNew && !this.serialNumber) {

@@ -19,6 +19,9 @@ import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-re
 import { UserRole } from '../schemas/User.schema';
 import { Types } from 'mongoose';
 
+const PRODUCT_RESPONSE_FIELDS =
+  '_id name description price unit prepTime category image.secure_url isAvailable restaurantId choiceGroups createdAt updatedAt';
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -136,8 +139,10 @@ export class ProductsService {
         isDeleted: { $ne: true },
         restaurantId: { $in: restaurantIds },
       })
+      .select(PRODUCT_RESPONSE_FIELDS)
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return products.map((product) => this.mapProductResponse(product));
@@ -155,8 +160,10 @@ export class ProductsService {
         isAvailable: true,
         isDeleted: { $ne: true },
       })
+      .select(PRODUCT_RESPONSE_FIELDS)
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return products.map((product) => this.mapProductResponse(product));
@@ -175,8 +182,10 @@ export class ProductsService {
 
     const products = await this.productModel
       .find({ restaurantId })
+      .select(PRODUCT_RESPONSE_FIELDS)
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return products.map((product) => this.mapProductResponse(product));
@@ -193,6 +202,8 @@ export class ProductsService {
         isAvailable: { $ne: false },
         isDeleted: { $ne: true },
       })
+      .select(PRODUCT_RESPONSE_FIELDS)
+      .lean()
       .exec();
     if (!product) {
       throw new NotFoundException(`Product with ID ${id} not found`);
@@ -206,8 +217,10 @@ export class ProductsService {
   async findAllForManagement(skip: number = 0, limit: number = 10) {
     const products = await this.productModel
       .find({})
+      .select(PRODUCT_RESPONSE_FIELDS)
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
     return products.map((product) => this.mapProductResponse(product));
   }
@@ -227,9 +240,11 @@ export class ProductsService {
         },
         { score: { $meta: 'textScore' } },
       )
+      .select(PRODUCT_RESPONSE_FIELDS)
       .sort({ score: { $meta: 'textScore' } })
       .skip(skip)
       .limit(limit)
+      .lean()
       .exec();
 
     return products.map((product) => this.mapProductResponse(product));
@@ -330,7 +345,7 @@ export class ProductsService {
     return { status: 'ok', message: 'Product deleted successfully' };
   }
 
-  private mapProductResponse(product: ProductDocument): ProductResponseDto {
+  private mapProductResponse(product: any): ProductResponseDto {
     return {
       id: product._id.toString(),
       name: product.name,
@@ -340,17 +355,13 @@ export class ProductsService {
       prepTime: product.prepTime,
       category: product.category,
       image: product.image?.secure_url
-        ? {
-            url: product.image.secure_url,
-            publicId: product.image.public_id,
-          }
+        ? { url: product.image.secure_url }
         : undefined,
       isAvailable: product.isAvailable,
       restaurantId: product.restaurantId.toString(),
       choiceGroups: product.choiceGroups || [],
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
-      serialNumber: product.serialNumber,
     };
   }
 }

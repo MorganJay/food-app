@@ -98,5 +98,10 @@ export const DeliveryOrderSchema = SchemaFactory.createForClass(DeliveryOrder);
 DeliveryOrderSchema.index({ partnerOrderRef: 1 });
 DeliveryOrderSchema.index({ orderId: 1 });
 DeliveryOrderSchema.index({ trackingNumber: 1 });
-DeliveryOrderSchema.index({ recordType: 1, createdAt: -1 });
-DeliveryOrderSchema.index({ provider: 1, recordType: 1, createdAt: -1 });
+DeliveryOrderSchema.index({ recordType: 1, isDeleted: 1, createdAt: -1 });
+DeliveryOrderSchema.index({
+  provider: 1,
+  recordType: 1,
+  isDeleted: 1,
+  createdAt: -1,
+});

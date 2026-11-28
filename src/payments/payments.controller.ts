@@ -63,8 +63,8 @@ export class PaymentsController {
   @ApiBearerAuth('jwt')
   @ApiOperation({ summary: 'Verify payment transaction' })
   @ApiResponse({ status: 200, type: PaymentResponseDto })
-  async verify(@Param('reference') reference: string) {
-    return this.paymentsService.verify(reference);
+  async verify(@Param('reference') reference: string, @Req() req) {
+    return this.paymentsService.verify(reference, req.user.sub);
   }
 
   @Get('history')

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -14,6 +14,9 @@ export interface DeliveryOrderFilters {
   event?: string;
   status?: string;
 }
+
+const DELIVERY_ORDER_RESPONSE_FIELDS =
+  '_id orderId trackingNumber partnerOrderRef recordType provider event status shipmentStatus paymentStatus totalAmount currency createdAt updatedAt';
 
 @Injectable()
 export class DeliveryOrdersService {
@@ -33,6 +36,7 @@ export class DeliveryOrdersService {
   ) {
     const query = {
       recordType: filters.recordType || 'order',
+      isDeleted: { $ne: true },
       ...(filters.provider ? { provider: filters.provider } : {}),
       ...(filters.event ? { event: filters.event } : {}),
       ...(filters.status ? { status: filters.status } : {}),
@@ -40,16 +44,22 @@ export class DeliveryOrdersService {
 
     return this.deliveryOrderModel
       .find(query)
+      .select(DELIVERY_ORDER_RESPONSE_FIELDS)
       .sort({ createdAt: -1 })
       .skip(Math.max(0, skip))
       .limit(Math.min(Math.max(1, limit), 100))
+      .lean()
       .exec();
   }
 
   async findById(id: string) {
-    const order = await this.deliveryOrderModel.findById(id).exec();
+    const order = await this.deliveryOrderModel
+      .findOne({ _id: id, isDeleted: { $ne: true } })
+      .select(DELIVERY_ORDER_RESPONSE_FIELDS)
+      .lean()
+      .exec();
     if (!order) {
-      throw new Error(`Delivery order with id ${id} not found`);
+      throw new NotFoundException(`Delivery order with id ${id} not found`);
     }
     return order;
   }
@@ -157,25 +167,38 @@ export class DeliveryOrdersService {
 
     // update the main order status
     if (partnerOrderRef || orderId) {
-      const mainOrder = await this.orderModel.findOne({
-        orderReference: partnerOrderRef
-      }).exec();
+      const mainOrder = await this.orderModel
+        .findOne({
+          orderReference: partnerOrderRef,
+        })
+        .exec();
 
       if (mainOrder) {
         // Map DBGL shipment statuses to the OrderStatus enum
-        if (normalized.shipmentStatus === 'picked_up' || normalized.status === 'in_transit') {
+        if (
+          normalized.shipmentStatus === 'picked_up' ||
+          normalized.status === 'in_transit'
+        ) {
           mainOrder.status = OrderStatus.OUT_FOR_DELIVERY;
-        } else if (normalized.shipmentStatus === 'delivered' || normalized.status === 'delivered') {
+        } else if (
+          normalized.shipmentStatus === 'delivered' ||
+          normalized.status === 'delivered'
+        ) {
           mainOrder.status = OrderStatus.DELIVERED;
         }
 
         // Save rider details and delivery pin onto the main order if present
-        if (normalized.deliveryPin) (mainOrder as any).deliveryPin = normalized.deliveryPin;
-        if (normalized.riderName) (mainOrder as any).riderName = normalized.riderName;
-        if (normalized.riderPhone) (mainOrder as any).riderPhone = normalized.riderPhone;
+        if (normalized.deliveryPin)
+          (mainOrder as any).deliveryPin = normalized.deliveryPin;
+        if (normalized.riderName)
+          (mainOrder as any).riderName = normalized.riderName;
+        if (normalized.riderPhone)
+          (mainOrder as any).riderPhone = normalized.riderPhone;
 
         await mainOrder.save();
-        this.logger.log(`Successfully synced webhook data to main order ${mainOrder._id}`);
+        this.logger.log(
+          `Successfully synced webhook data to main order ${mainOrder._id}`,
+        );
       }
     }
 

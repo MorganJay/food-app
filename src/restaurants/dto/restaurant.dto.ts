@@ -211,6 +211,15 @@ export class UpdateRestaurantDto {
   bannerImage?: ImagePayloadDto;
 }
 
+export class RestaurantResponseImageDto {
+  @ApiProperty({
+    description: 'Secure Cloudinary URL of the restaurant banner',
+    example:
+      'https://res.cloudinary.com/demo/image/upload/v1234/restaurants/banner.jpg',
+  })
+  url: string;
+}
+
 export class RestaurantResponseDto {
   @ApiProperty({ example: '67ab12cd34ef56gh78ij90kl' })
   id: string;
@@ -224,8 +233,8 @@ export class RestaurantResponseDto {
   @ApiProperty({ example: 'vendor123' })
   vendorId: string;
 
-  @ApiProperty({ type: ImagePayloadDto })
-  bannerImage: ImagePayloadDto;
+  @ApiProperty({ type: RestaurantResponseImageDto })
+  bannerImage: RestaurantResponseImageDto;
 
   @ApiProperty({ example: ['Swallow', 'Burgers'] })
   categories: string[];
@@ -259,7 +268,4 @@ export class RestaurantResponseDto {
 
   @ApiProperty()
   updatedAt: Date;
-
-  @ApiProperty({ example: 1 })
-  serialNumber: number;
 }

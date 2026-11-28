@@ -55,15 +55,6 @@ class BankResponseDto {
 
   @ApiProperty({ example: '057' })
   code: string;
-
-  @ApiProperty({ example: 1 })
-  serialNumber: number;
-
-  @ApiProperty({ example: '2026-06-24T11:24:00.000Z' })
-  createdAt: string;
-
-  @ApiProperty({ example: '2026-06-24T11:24:00.000Z' })
-  updatedAt: string;
 }
 
 @ApiTags('Banks')

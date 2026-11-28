@@ -66,28 +66,11 @@ export class UpdateReviewDto {
   comment?: string;
 }
 
-class ReviewReportResponseDto {
-  @ApiProperty({ example: 'vendor_12345' })
-  vendorId: string;
-
-  @ApiProperty({ example: 'Spam or inappropriate content' })
-  reason: string;
-
-  @ApiProperty({ example: '2026-05-15T12:00:00.000Z' })
-  createdAt: Date;
-}
-
 export class ReviewResponseDto {
   @ApiProperty({
     example: '66c1f1a2b11d4e5f67891234',
   })
   id: string;
-
-  @ApiProperty({
-    example: 1,
-    description: 'Auto-increment serial number',
-  })
-  serialNumber: number;
 
   @ApiProperty({
     example: 'user_12345',
@@ -119,12 +102,6 @@ export class ReviewResponseDto {
     required: false,
   })
   comment?: string;
-
-  @ApiProperty({
-    type: [ReviewReportResponseDto],
-    description: 'Reports submitted on this review',
-  })
-  reports: ReviewReportResponseDto[];
 
   @ApiProperty({
     example: '2026-05-15T12:00:00.000Z',

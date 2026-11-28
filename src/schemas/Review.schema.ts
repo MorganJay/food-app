@@ -53,6 +53,6 @@ ReviewSchema.pre('save', async function (next) {
   }
   next();
 });
-ReviewSchema.index({ userId: 1 });
-ReviewSchema.index({ vendorId: 1 });
-ReviewSchema.index({ productId: 1 });
+ReviewSchema.index({ userId: 1, isDeleted: 1, createdAt: -1 });
+ReviewSchema.index({ vendorId: 1, isDeleted: 1, createdAt: -1 });
+ReviewSchema.index({ productId: 1, isDeleted: 1, createdAt: -1 });
