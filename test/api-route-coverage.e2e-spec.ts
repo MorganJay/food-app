@@ -20,7 +20,13 @@ import {
   DeliveryAddress,
   DeliveryAddressDocument,
 } from '../src/schemas/DeliveryAddress.schema';
+import { Product, ProductDocument } from '../src/schemas/Product.schema';
+import {
+  Restaurant,
+  RestaurantDocument,
+} from '../src/schemas/Restaurant.schema';
 import { UserRole } from '../src/schemas/User.schema';
+import { Vendor, VendorDocument } from '../src/schemas/Vendor.schema';
 
 interface ApiRoute {
   method: RequestMethod;
@@ -309,6 +315,79 @@ describe('Backend API route coverage (e2e)', () => {
       expect(remainingAddresses.body).toEqual([]);
     } finally {
       await addressModel.deleteMany({ userId }).exec();
+    }
+  });
+
+  it('returns vendor meals from management when the store is closed and unverified', async () => {
+    const userId = new Types.ObjectId().toString();
+    const token = app.get(JwtService).sign({
+      sub: userId,
+      role: UserRole.VENDOR,
+    });
+    const vendorModel = app.get<Model<VendorDocument>>(
+      getModelToken(Vendor.name),
+    );
+    const restaurantModel = app.get<Model<RestaurantDocument>>(
+      getModelToken(Restaurant.name),
+    );
+    const productModel = app.get<Model<ProductDocument>>(
+      getModelToken(Product.name),
+    );
+    const businessName = `Meal API test ${userId}`;
+    let restaurantId: string | undefined;
+
+    try {
+      const location = { type: 'Point', coordinates: [3.947, 7.3775] };
+      const vendor = await vendorModel.create({
+        userId,
+        businessName,
+        location,
+        isVerified: false,
+      });
+      const restaurant = await restaurantModel.create({
+        name: `Meal API restaurant ${userId}`,
+        vendorId: vendor._id.toString(),
+        location,
+        isActive: false,
+        bannerImage: {
+          secure_url: 'https://example.test/banner.jpg',
+          public_id: `meal-api-test-${userId}`,
+        },
+      });
+      restaurantId = restaurant._id.toString();
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/api/v1/products/restaurant')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          restaurantId,
+          name: 'Integration meal',
+          description: 'Meal created by the vendor integration test',
+          price: 2800,
+          unit: 'portion',
+          category: 'Main meals',
+        })
+        .expect(201);
+
+      const menuResponse = await request(app.getHttpServer())
+        .get(`/api/v1/products/restaurant/${restaurantId}/manage`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(menuResponse.body).toContainEqual(
+        expect.objectContaining({
+          id: createResponse.body.id,
+          name: 'Integration meal',
+          restaurantId,
+          isAvailable: true,
+        }),
+      );
+    } finally {
+      if (restaurantId) {
+        await productModel.deleteMany({ restaurantId }).exec();
+        await restaurantModel.deleteOne({ _id: restaurantId }).exec();
+      }
+      await vendorModel.deleteOne({ userId }).exec();
     }
   });
 });
