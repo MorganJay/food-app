@@ -21,6 +21,9 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/strategies/jwt.strategy';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { UserRole } from '../schemas/User.schema';
 import { ProductsService } from './products.service';
 import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
 
@@ -76,6 +79,25 @@ export class ProductsController {
   ) {
     return this.productsService.findByRestaurant(
       restaurantId,
+      parseInt(skip, 10),
+      parseInt(limit, 10),
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.VENDOR)
+  @Get('restaurant/:restaurantId/manage')
+  @ApiBearerAuth('jwt')
+  @ApiOperation({ summary: 'Get restaurant products for menu management' })
+  async findByRestaurantForManagement(
+    @Param('restaurantId') restaurantId: string,
+    @Query('skip') skip: string = '0',
+    @Query('limit') limit: string = '20',
+    @Req() req,
+  ) {
+    return this.productsService.findByRestaurantForManagement(
+      restaurantId,
+      req.user,
       parseInt(skip, 10),
       parseInt(limit, 10),
     );

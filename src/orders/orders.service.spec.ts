@@ -10,9 +10,11 @@ import { Restaurant } from '../schemas/Restaurant.schema';
 import { User, UserRole } from '../schemas/User.schema';
 import { OrderEventsService } from './order-events.service';
 import { ConfigService } from '@nestjs/config';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DbglService } from '../dbgl/dbgl.service';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
+import { Product } from '../schemas/Product.schema';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -55,6 +57,12 @@ describe('OrdersService', () => {
   };
   const notificationsService = { sendEmail: jest.fn(), sendSms: jest.fn() };
   const dbglService = { createOrder: jest.fn(), quote: jest.fn() };
+  const productModel = { find: jest.fn(() => chainedExec()) };
+  const restaurantEligibility = {
+    assertConsumerAvailable: jest
+      .fn()
+      .mockResolvedValue({ _id: 'restaurant1' }),
+  };
 
   beforeEach(async () => {
     orderSave.mockReset();
@@ -101,6 +109,16 @@ describe('OrdersService', () => {
     dbglService.createOrder.mockResolvedValue(undefined);
     dbglService.quote.mockReset();
     dbglService.quote.mockResolvedValue({ total_amount: 2750 });
+    productModel.find.mockReset();
+    productModel.find.mockImplementation(() => ({
+      exec: jest
+        .fn()
+        .mockResolvedValue([{ _id: 'prod1', restaurantId: 'restaurant1' }]),
+    }));
+    restaurantEligibility.assertConsumerAvailable.mockReset();
+    restaurantEligibility.assertConsumerAvailable.mockResolvedValue({
+      _id: 'restaurant1',
+    });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -115,6 +133,11 @@ describe('OrdersService', () => {
           useValue: addressModel,
         },
         { provide: getModelToken(User.name), useValue: userModel },
+        { provide: getModelToken(Product.name), useValue: productModel },
+        {
+          provide: ConsumerRestaurantEligibilityService,
+          useValue: restaurantEligibility,
+        },
         { provide: OrderEventsService, useValue: orderEventsService },
         { provide: NotificationsService, useValue: notificationsService },
         { provide: DbglService, useValue: dbglService },
@@ -128,6 +151,61 @@ describe('OrdersService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('revalidates restaurant access immediately before saving a new order', async () => {
+    restaurantEligibility.assertConsumerAvailable
+      .mockResolvedValueOnce({ _id: 'restaurant1' })
+      .mockResolvedValueOnce({ _id: 'restaurant1' })
+      .mockRejectedValueOnce(new NotFoundException('Restaurant not found'));
+    userModel.findOne.mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValue({
+        _id: 'consumer1',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        phoneNumber: '+2348012345678',
+      }),
+    });
+    cartModel.findOne.mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValue({ items: [] }),
+    });
+
+    await expect(
+      service.create('consumer1', {
+        restaurantId: 'restaurant1',
+        items: [{ productId: 'prod1', quantity: 1, price: 100, name: 'Meal' }],
+        deliveryAddress: {
+          addressLine: '5 Test Road, Lagos',
+        },
+      } as any),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(restaurantEligibility.assertConsumerAvailable).toHaveBeenCalledTimes(
+      3,
+    );
+    expect(orderSave).not.toHaveBeenCalled();
+  });
+
+  it('continues to return a customers historical order after a store closes', async () => {
+    const historicalOrder = {
+      _id: { toString: () => 'order-1' },
+      restaurantId: 'closed-restaurant',
+      user: { userId: 'consumer1' },
+      items: [],
+    };
+    orderModelMock.findOne.mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValue(historicalOrder),
+    });
+
+    await expect(
+      service.findById('order-1', {
+        sub: 'consumer1',
+        role: UserRole.CONSUMER,
+      }),
+    ).resolves.toMatchObject({ _id: 'order-1' });
+    expect(
+      restaurantEligibility.assertConsumerAvailable,
+    ).not.toHaveBeenCalled();
   });
 
   it('saves the first delivery address when object is provided and no addresses exist', async () => {
@@ -456,6 +534,24 @@ describe('OrdersService', () => {
         total: 3850,
       }),
     );
+  });
+
+  it('does not create an order for an inaccessible restaurant', async () => {
+    restaurantEligibility.assertConsumerAvailable.mockRejectedValueOnce(
+      new NotFoundException('Restaurant not found'),
+    );
+
+    await expect(
+      service.create('consumer1', {
+        restaurantId: 'closed-restaurant',
+        items: [{ productId: 'prod1', quantity: 1, price: 100, name: 'Test' }],
+        deliveryAddress: { label: 'Home', addressLine: '123 Ring Road' },
+      } as any),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(productModel.find).not.toHaveBeenCalled();
+    expect(dbglService.quote).not.toHaveBeenCalled();
+    expect(orderSave).not.toHaveBeenCalled();
   });
 
   it('allows a vendor to accept a pending order', async () => {

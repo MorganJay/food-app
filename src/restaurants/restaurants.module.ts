@@ -5,6 +5,7 @@ import { RestaurantsController } from './restaurants.controller';
 import { Restaurant, RestaurantSchema } from '../schemas/Restaurant.schema';
 import { CategoriesModule } from 'src/categories/categories.module';
 import { VendorsModule } from 'src/vendors/vendors.module';
+import { ConsumerRestaurantEligibilityModule } from './consumer-restaurant-eligibility.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { VendorsModule } from 'src/vendors/vendors.module';
     ]),
     CategoriesModule,
     VendorsModule,
+    ConsumerRestaurantEligibilityModule,
   ],
   providers: [RestaurantsService],
   controllers: [RestaurantsController],

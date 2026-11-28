@@ -17,6 +17,7 @@ import { mapToGeoLocation } from '../common/geojson';
 import { deleteFromCloudinary } from 'src/common/utils/cloudinary.util';
 import { Vendor, VendorDocument } from 'src/schemas/Vendor.schema';
 import { UserRole } from 'src/schemas/User.schema';
+import { ConsumerRestaurantEligibilityService } from './consumer-restaurant-eligibility.service';
 
 @Injectable()
 export class RestaurantsService {
@@ -25,6 +26,7 @@ export class RestaurantsService {
     private restaurantModel: Model<RestaurantDocument>,
     @InjectModel(Category.name) private categoryModel: Model<CategoryDocument>,
     @InjectModel(Vendor.name) private vendorModel: Model<VendorDocument>,
+    private readonly consumerEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   async create(createDto: CreateRestaurantDto, userId: string) {
@@ -109,93 +111,68 @@ export class RestaurantsService {
     return this.mapRestaurantResponse(restaurant);
   }
 
-  private async getVerifiedVendorIds(): Promise<string[]> {
-    const verifiedVendors = await this.vendorModel
-      .find({ isVerified: true }, { _id: 1 })
-      .exec();
-
-    return verifiedVendors
-      .map((vendor) =>
-        vendor._id ? vendor._id.toString() : vendor.id?.toString(),
-      )
-      .filter((vendorId): vendorId is string => Boolean(vendorId));
-  }
-
-  private async buildVerifiedRestaurantFilter(
-    baseFilter: Record<string, any> = {},
-  ): Promise<Record<string, any>> {
-    const verifiedVendorIds = await this.getVerifiedVendorIds();
-
-    return {
-      ...baseFilter,
-      vendorId: { $in: verifiedVendorIds },
-    };
-  }
-
-  async findAll(skip: number = 0, limit: number = 10) {
-    const filter = await this.buildVerifiedRestaurantFilter({ isActive: true });
-    const restaurants = await this.restaurantModel
-      .find(filter)
-      .skip(skip)
-      .limit(limit)
-      .exec();
-
-    return restaurants.map((restaurant) =>
-      this.mapRestaurantResponse(restaurant),
-    );
+  async findAll(skip: number = 0, limit: number = 10, now: Date = new Date()) {
+    const restaurants =
+      await this.consumerEligibility.findConsumerAvailableRestaurants(
+        {},
+        undefined,
+        now,
+      );
+    return restaurants
+      .slice(skip, skip + limit)
+      .map((restaurant) => this.mapRestaurantResponse(restaurant));
   }
 
   async findById(id: string) {
-    const restaurant = await this.restaurantModel.findById(id).exec();
-    if (!restaurant) {
-      throw new NotFoundException(`Restaurant with ID ${id} not found`);
-    }
-
-    const verifiedVendorIds = await this.getVerifiedVendorIds();
-    if (!verifiedVendorIds.includes(restaurant.vendorId.toString())) {
-      throw new NotFoundException(`Restaurant with ID ${id} not found`);
-    }
-
+    const restaurant =
+      await this.consumerEligibility.assertConsumerAvailable(id);
     return this.mapRestaurantResponse(restaurant);
   }
 
-  async findNearby(latitude: number, longitude: number, radiusKm: number = 5) {
-    const filter = await this.buildVerifiedRestaurantFilter({
-      isActive: true,
-      location: {
-        $near: {
-          $geometry: {
-            type: 'Point',
-            coordinates: [longitude, latitude],
+  async findNearby(
+    latitude: number,
+    longitude: number,
+    radiusKm: number = 5,
+    now: Date = new Date(),
+  ) {
+    const restaurants =
+      await this.consumerEligibility.findConsumerAvailableRestaurants(
+        {
+          location: {
+            $near: {
+              $geometry: {
+                type: 'Point',
+                coordinates: [longitude, latitude],
+              },
+              $maxDistance: radiusKm * 1000,
+            },
           },
-          $maxDistance: radiusKm * 1000,
         },
-      },
-    });
-
-    const restaurants = await this.restaurantModel.find(filter).exec();
+        undefined,
+        now,
+      );
 
     return restaurants.map((restaurant) =>
       this.mapRestaurantResponse(restaurant),
     );
   }
 
-  async search(query: string, skip: number = 0, limit: number = 10) {
-    const filter = await this.buildVerifiedRestaurantFilter({
-      $text: { $search: query },
-      isActive: true,
-    });
+  async search(
+    query: string,
+    skip: number = 0,
+    limit: number = 10,
+    now: Date = new Date(),
+  ) {
+    const restaurants =
+      await this.consumerEligibility.findConsumerAvailableRestaurants(
+        { $text: { $search: query } },
+        { score: { $meta: 'textScore' } },
+        now,
+      );
 
-    const restaurants = await this.restaurantModel
-      .find(filter, { score: { $meta: 'textScore' } })
-      .sort({ score: { $meta: 'textScore' } })
-      .skip(skip)
-      .limit(limit)
-      .exec();
-
-    return restaurants.map((restaurant) =>
-      this.mapRestaurantResponse(restaurant),
-    );
+    return restaurants
+      .slice(skip, skip + limit)
+      .map((restaurant) => this.mapRestaurantResponse(restaurant));
   }
 
   async findByVendor(vendorId: string, skip: number = 0, limit: number = 10) {

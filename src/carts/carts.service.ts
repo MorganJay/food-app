@@ -12,12 +12,14 @@ import {
   UpdateCartItemDto,
 } from './dto/cart.dto';
 import { Product } from 'src/schemas/Product.schema';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
 
 @Injectable()
 export class CartsService {
   constructor(
     @InjectModel(Cart.name) private cartModel: Model<CartDocument>,
     @InjectModel(Product.name) private productModel: Model<Product>,
+    private readonly restaurantEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   async getCart(userId: string) {
@@ -33,11 +35,24 @@ export class CartsService {
       });
       await cart.save();
     }
+
+    if (cart.restaurantId) {
+      await this.restaurantEligibility.assertConsumerAvailable(
+        cart.restaurantId.toString(),
+      );
+    }
+
     return this.mapCartResponse(cart);
   }
 
   async addItem(userId: string, addDto: AddToCartDto) {
-    const product = await this.productModel.findById(addDto.productId).exec();
+    const product = await this.productModel
+      .findOne({
+        _id: addDto.productId,
+        isAvailable: { $ne: false },
+        isDeleted: { $ne: true },
+      })
+      .exec();
 
     if (!product) {
       throw new NotFoundException('Product not found');
@@ -52,6 +67,10 @@ export class CartsService {
     if (!restaurantId) {
       throw new BadRequestException('Product has no restaurant assigned');
     }
+
+    await this.restaurantEligibility.assertConsumerAvailable(
+      restaurantId.toString(),
+    );
 
     if (!cart) {
       cart = new this.cartModel({
@@ -139,6 +158,12 @@ export class CartsService {
 
     if (!item) {
       throw new NotFoundException('Item not found in cart');
+    }
+
+    if (updateDto.quantity > 0 && cart.restaurantId) {
+      await this.restaurantEligibility.assertConsumerAvailable(
+        cart.restaurantId.toString(),
+      );
     }
 
     if (updateDto.quantity <= 0) {

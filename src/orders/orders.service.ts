@@ -24,6 +24,8 @@ import { Vendor, VendorDocument } from '../schemas/Vendor.schema';
 import { OrderEventPayload, OrderEventsService } from './order-events.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DbglService } from '../dbgl/dbgl.service';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
+import { Product, ProductDocument } from '../schemas/Product.schema';
 
 export type OrderRequester = { sub: string; role: UserRole };
 
@@ -39,10 +41,12 @@ export class OrdersService implements OnModuleInit {
     private addressModel: Model<DeliveryAddressDocument>,
     @InjectModel(Vendor.name) private vendorModel: Model<VendorDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @InjectModel(Product.name) private productModel: Model<ProductDocument>,
     private readonly orderEvents: OrderEventsService,
     private readonly notificationsService: NotificationsService,
     private readonly dbglService: DbglService,
     private readonly configService: ConfigService,
+    private readonly restaurantEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   // Subscribe to internal order event bus upon module initialization
@@ -76,6 +80,27 @@ export class OrdersService implements OnModuleInit {
     if (!createDto.items?.length || !createDto.restaurantId) {
       throw new BadRequestException(
         'Orders require either a cartId or full item/total/restaurant details',
+      );
+    }
+
+    await this.restaurantEligibility.assertConsumerAvailable(
+      createDto.restaurantId,
+    );
+
+    const productIds = [
+      ...new Set(createDto.items.map((item) => item.productId)),
+    ];
+    const products = await this.productModel
+      .find({
+        _id: { $in: productIds },
+        restaurantId: createDto.restaurantId,
+        isAvailable: { $ne: false },
+        isDeleted: { $ne: true },
+      })
+      .exec();
+    if (products.length !== productIds.length) {
+      throw new BadRequestException(
+        'One or more products do not belong to the selected restaurant',
       );
     }
 
@@ -142,6 +167,10 @@ export class OrdersService implements OnModuleInit {
       deliveryFee: pricing.deliveryFee,
       total: pricing.total,
     };
+
+    await this.restaurantEligibility.assertConsumerAvailable(
+      createDto.restaurantId,
+    );
 
     const order = new this.orderModel(orderData);
     const savedOrder = await order.save();
@@ -304,6 +333,8 @@ export class OrdersService implements OnModuleInit {
     };
     items?: Array<{ name?: string; quantity?: number; price?: number }>;
   }) {
+    await this.restaurantEligibility.assertConsumerAvailable(dto.restaurantId);
+
     const restaurant = await this.restaurantModel
       .findById(dto.restaurantId)
       .exec();
@@ -380,6 +411,10 @@ export class OrdersService implements OnModuleInit {
     if (!cart || !cart.items.length) {
       throw new NotFoundException('Cart is empty');
     }
+
+    await this.restaurantEligibility.assertConsumerAvailable(
+      cart.restaurantId.toString(),
+    );
 
     const restaurant = await this.restaurantModel.findById(cart.restaurantId);
     if (!restaurant) {

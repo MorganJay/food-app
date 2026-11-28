@@ -18,9 +18,12 @@ import { Restaurant, RestaurantSchema } from 'src/schemas/Restaurant.schema';
 import { User, UserSchema } from 'src/schemas/User.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DeliveryOrdersModule } from '../delivery-orders/delivery-orders.module';
+import { ConsumerRestaurantEligibilityModule } from '../restaurants/consumer-restaurant-eligibility.module';
+import { Product, ProductSchema } from '../schemas/Product.schema';
 
 @Module({
   imports: [
+    ConsumerRestaurantEligibilityModule,
     MongooseModule.forFeature([
       { name: Order.name, schema: OrderSchema },
       { name: Cart.name, schema: CartSchema },
@@ -29,6 +32,7 @@ import { DeliveryOrdersModule } from '../delivery-orders/delivery-orders.module'
       { name: Rider.name, schema: RiderSchema },
       { name: DeliveryAddress.name, schema: DeliveryAddressSchema },
       { name: User.name, schema: UserSchema },
+      { name: Product.name, schema: ProductSchema },
     ]),
     NotificationsModule,
     DeliveryOrdersModule,

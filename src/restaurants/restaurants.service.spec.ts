@@ -11,11 +11,16 @@ import { RestaurantsService } from './restaurants.service';
 import { Restaurant } from '../schemas/Restaurant.schema';
 import { Category } from '../schemas/Category.schema';
 import { Vendor } from '../schemas/Vendor.schema';
+import { ConsumerRestaurantEligibilityService } from './consumer-restaurant-eligibility.service';
 
 describe('RestaurantsService', () => {
   let service: RestaurantsService;
   let restaurantModel: { create: jest.Mock; find: jest.Mock };
-  let vendorModel: { findOne: jest.Mock; find: jest.Mock };
+  let vendorModel: { findOne: jest.Mock };
+  let consumerEligibility: {
+    findConsumerAvailableRestaurants: jest.Mock;
+    assertConsumerAvailable: jest.Mock;
+  };
 
   beforeEach(async () => {
     restaurantModel = {
@@ -25,7 +30,10 @@ describe('RestaurantsService', () => {
 
     vendorModel = {
       findOne: jest.fn(),
-      find: jest.fn(),
+    };
+    consumerEligibility = {
+      findConsumerAvailableRestaurants: jest.fn(),
+      assertConsumerAvailable: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -44,6 +52,10 @@ describe('RestaurantsService', () => {
         {
           provide: getModelToken(Vendor.name),
           useValue: vendorModel,
+        },
+        {
+          provide: ConsumerRestaurantEligibilityService,
+          useValue: consumerEligibility,
         },
       ],
     }).compile();
@@ -114,80 +126,58 @@ describe('RestaurantsService', () => {
     );
   });
 
-  it('should only list restaurants owned by verified vendors', async () => {
-    vendorModel.find.mockReturnValue({
-      exec: jest
-        .fn()
-        .mockResolvedValue([{ _id: 'vendor-1', isVerified: true }]),
-    });
-    const restaurantQuery = {
-      skip: jest.fn().mockReturnThis(),
-      limit: jest.fn().mockReturnThis(),
-      exec: jest.fn().mockResolvedValue([
-        {
-          _id: 'restaurant-1',
-          name: 'Verified Restaurant',
-          description: 'Visible to customers',
-          vendorId: 'vendor-1',
-          isActive: true,
-          openHours: '08:00',
-          closeHours: '22:00',
-          workingDays: ['Monday'],
-          orderType: 'delivery',
-          categories: ['African'],
-          bannerImage: {
-            secure_url: 'https://example.com/banner.jpg',
-            public_id: 'banner',
-          },
-          address: 'Lagos',
-          location: { coordinates: [3.4, 6.5] },
-          rating: 4.5,
-          reviewCount: 10,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          serialNumber: 1,
-        },
-      ]),
-    };
-    restaurantModel.find.mockReturnValue(restaurantQuery);
-
-    const result = await service.findAll(0, 10);
-
-    expect(vendorModel.find).toHaveBeenCalledWith(
-      { isVerified: true },
-      { _id: 1 },
-    );
-    expect(restaurantModel.find).toHaveBeenCalledWith({
+  it('lists only restaurants returned by consumer eligibility checks', async () => {
+    const restaurant = {
+      _id: { toString: () => 'restaurant-1' },
+      name: 'Verified Restaurant',
+      description: 'Visible to customers',
+      vendorId: 'vendor-1',
       isActive: true,
-      vendorId: { $in: ['vendor-1'] },
-    });
+      openHours: '08:00',
+      closeHours: '22:00',
+      workingDays: ['Monday'],
+      orderType: 'delivery',
+      categories: ['African'],
+      bannerImage: {
+        secure_url: 'https://example.com/banner.jpg',
+        public_id: 'banner',
+      },
+      address: 'Lagos',
+      location: { coordinates: [3.4, 6.5] },
+      rating: 4.5,
+      reviewCount: 10,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      serialNumber: 1,
+    };
+    consumerEligibility.findConsumerAvailableRestaurants.mockResolvedValue([
+      restaurant,
+    ]);
+
+    const result = await service.findAll(
+      0,
+      10,
+      new Date('2026-03-23T09:00:00.000Z'),
+    );
+
+    expect(
+      consumerEligibility.findConsumerAvailableRestaurants,
+    ).toHaveBeenCalledWith({}, undefined, new Date('2026-03-23T09:00:00.000Z'));
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe('Verified Restaurant');
   });
 
-  it('should exclude unverified vendors from customer search results', async () => {
-    vendorModel.find.mockReturnValue({
-      exec: jest
-        .fn()
-        .mockResolvedValue([{ _id: 'vendor-1', isVerified: true }]),
-    });
-    const searchQuery = {
-      sort: jest.fn().mockReturnThis(),
-      skip: jest.fn().mockReturnThis(),
-      limit: jest.fn().mockReturnThis(),
-      exec: jest.fn().mockResolvedValue([]),
-    };
-    restaurantModel.find.mockReturnValue(searchQuery);
+  it('passes search filters through the shared consumer eligibility service', async () => {
+    consumerEligibility.findConsumerAvailableRestaurants.mockResolvedValue([]);
 
     const result = await service.search('amala', 0, 10);
 
-    expect(restaurantModel.find).toHaveBeenCalledWith(
-      {
-        $text: { $search: 'amala' },
-        isActive: true,
-        vendorId: { $in: ['vendor-1'] },
-      },
+    expect(
+      consumerEligibility.findConsumerAvailableRestaurants,
+    ).toHaveBeenCalledWith(
+      { $text: { $search: 'amala' } },
       { score: { $meta: 'textScore' } },
+      expect.any(Date),
     );
     expect(result).toEqual([]);
   });

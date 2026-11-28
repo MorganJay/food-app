@@ -15,6 +15,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/strategies/jwt.strategy';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { UserRole } from '../schemas/User.schema';
 import { DeliveryOrdersService } from './delivery-orders.service';
 import { DbglService } from '../dbgl/dbgl.service';
 
@@ -46,7 +49,8 @@ export class DeliveryOrdersController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.VENDOR)
   @ApiBearerAuth('jwt')
   @ApiOperation({
     summary: 'Create a delivery order directly via the delivery partner API',

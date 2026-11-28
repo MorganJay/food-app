@@ -15,6 +15,9 @@ import {
 } from './dto/product.dto';
 import { deleteFromCloudinary } from 'src/common/utils/cloudinary.util';
 import { Vendor, VendorDocument } from 'src/schemas/Vendor.schema';
+import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
+import { UserRole } from '../schemas/User.schema';
+import { Types } from 'mongoose';
 
 @Injectable()
 export class ProductsService {
@@ -23,6 +26,7 @@ export class ProductsService {
     @InjectModel(Restaurant.name)
     private restaurantModel: Model<RestaurantDocument>,
     @InjectModel(Vendor.name) private vendorModel: Model<VendorDocument>,
+    private readonly consumerEligibility: ConsumerRestaurantEligibilityService,
   ) {}
 
   private async getVendorIdByUserId(userId: string): Promise<string> {
@@ -58,7 +62,7 @@ export class ProductsService {
     if (typeof choiceGroupsInput === 'string') {
       try {
         parsed = JSON.parse(choiceGroupsInput);
-      } catch (error) {
+      } catch {
         throw new BadRequestException('Invalid JSON format for choiceGroups');
       }
     }
@@ -122,8 +126,16 @@ export class ProductsService {
   }
 
   async findAll(skip: number = 0, limit: number = 10) {
+    const restaurantIds =
+      await this.consumerEligibility.getConsumerAvailableRestaurantIds();
+    if (restaurantIds.length === 0) return [];
+
     const products = await this.productModel
-      .find({ isAvailable: true })
+      .find({
+        isAvailable: true,
+        isDeleted: { $ne: true },
+        restaurantId: { $in: restaurantIds },
+      })
       .skip(skip)
       .limit(limit)
       .exec();
@@ -136,8 +148,33 @@ export class ProductsService {
     skip: number = 0,
     limit: number = 20,
   ) {
+    await this.consumerEligibility.assertConsumerAvailable(restaurantId);
     const products = await this.productModel
-      .find({ restaurantId, isAvailable: true })
+      .find({
+        restaurantId,
+        isAvailable: true,
+        isDeleted: { $ne: true },
+      })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+
+    return products.map((product) => this.mapProductResponse(product));
+  }
+
+  async findByRestaurantForManagement(
+    restaurantId: string,
+    requester: { sub: string; role: UserRole },
+    skip: number = 0,
+    limit: number = 20,
+  ) {
+    if (requester.role === UserRole.VENDOR) {
+      const vendorId = await this.getVendorIdByUserId(requester.sub);
+      await this.assertRestaurantOwnedByVendor(restaurantId, vendorId);
+    }
+
+    const products = await this.productModel
+      .find({ restaurantId })
       .skip(skip)
       .limit(limit)
       .exec();
@@ -146,17 +183,48 @@ export class ProductsService {
   }
 
   async findById(id: string) {
-    const product = await this.productModel.findById(id).exec();
+    if (!Types.ObjectId.isValid(id)) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    const product = await this.productModel
+      .findOne({
+        _id: id,
+        isAvailable: { $ne: false },
+        isDeleted: { $ne: true },
+      })
+      .exec();
     if (!product) {
       throw new NotFoundException(`Product with ID ${id} not found`);
     }
+    await this.consumerEligibility.assertConsumerAvailable(
+      product.restaurantId.toString(),
+    );
     return this.mapProductResponse(product);
   }
 
+  async findAllForManagement(skip: number = 0, limit: number = 10) {
+    const products = await this.productModel
+      .find({})
+      .skip(skip)
+      .limit(limit)
+      .exec();
+    return products.map((product) => this.mapProductResponse(product));
+  }
+
   async search(query: string, skip: number = 0, limit: number = 20) {
+    const restaurantIds =
+      await this.consumerEligibility.getConsumerAvailableRestaurantIds();
+    if (restaurantIds.length === 0) return [];
+
     const products = await this.productModel
       .find(
-        { $text: { $search: query }, isAvailable: true },
+        {
+          $text: { $search: query },
+          isAvailable: true,
+          isDeleted: { $ne: true },
+          restaurantId: { $in: restaurantIds },
+        },
         { score: { $meta: 'textScore' } },
       )
       .sort({ score: { $meta: 'textScore' } })
