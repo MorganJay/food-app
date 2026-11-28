@@ -105,10 +105,19 @@ export class AdminService {
   }
 
   async deleteUser(userId: string) {
-    return this.userModel.findByIdAndUpdate(
-      userId,
-      { isDeleted: true, isActive: false, deletedAt: new Date() },
-      { new: true },
-    );
+    const user = await this.userModel
+      .findByIdAndUpdate(
+        userId,
+        { isDeleted: true, isActive: false, deletedAt: new Date() },
+        { new: true },
+      )
+      .select('-password -__v')
+      .exec();
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return user;
   }
 }

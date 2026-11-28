@@ -2,11 +2,17 @@ import { AdminService } from './admin.service';
 
 describe('AdminService user soft deletion', () => {
   it('marks a deleted user inactive as well as deleted', async () => {
+    const user = {
+      _id: 'user-1',
+      isDeleted: true,
+      isActive: false,
+    };
+    const query = {
+      select: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(user),
+    };
     const userModel = {
-      findByIdAndUpdate: jest.fn().mockResolvedValue({
-        isDeleted: true,
-        isActive: false,
-      }),
+      findByIdAndUpdate: jest.fn().mockReturnValue(query),
     };
     const service = new AdminService(
       userModel as any,
@@ -16,7 +22,7 @@ describe('AdminService user soft deletion', () => {
       {} as any,
     );
 
-    await service.deleteUser('user-1');
+    await expect(service.deleteUser('user-1')).resolves.toBe(user);
 
     expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
       'user-1',
@@ -26,6 +32,26 @@ describe('AdminService user soft deletion', () => {
         deletedAt: expect.any(Date),
       },
       { new: true },
+    );
+    expect(query.select).toHaveBeenCalledWith('-password -__v');
+  });
+
+  it('returns 404 if there is no user to delete', async () => {
+    const query = {
+      select: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(null),
+    };
+    const userModel = { findByIdAndUpdate: jest.fn().mockReturnValue(query) };
+    const service = new AdminService(
+      userModel as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await expect(service.deleteUser('missing-user')).rejects.toThrow(
+      'User not found',
     );
   });
 
