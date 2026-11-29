@@ -18,8 +18,9 @@ describe('RestaurantsService', () => {
   let restaurantModel: { create: jest.Mock; find: jest.Mock };
   let vendorModel: { findOne: jest.Mock };
   let consumerEligibility: {
-    findConsumerAvailableRestaurants: jest.Mock;
-    assertConsumerAvailable: jest.Mock;
+    findConsumerVisibleRestaurants: jest.Mock;
+    assertConsumerVisible: jest.Mock;
+    isRestaurantOpen: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -32,8 +33,11 @@ describe('RestaurantsService', () => {
       findOne: jest.fn(),
     };
     consumerEligibility = {
-      findConsumerAvailableRestaurants: jest.fn(),
-      assertConsumerAvailable: jest.fn(),
+      findConsumerVisibleRestaurants: jest.fn(),
+      assertConsumerVisible: jest.fn(),
+      isRestaurantOpen: jest.fn(
+        (restaurant: { isActive: boolean }) => restaurant.isActive,
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -126,7 +130,7 @@ describe('RestaurantsService', () => {
     );
   });
 
-  it('lists only restaurants returned by consumer eligibility checks', async () => {
+  it('lists approved restaurants and reports whether each store is open', async () => {
     const restaurant = {
       _id: { toString: () => 'restaurant-1' },
       name: 'Verified Restaurant',
@@ -150,8 +154,10 @@ describe('RestaurantsService', () => {
       updatedAt: new Date(),
       serialNumber: 1,
     };
-    consumerEligibility.findConsumerAvailableRestaurants.mockResolvedValue([
+    const closedRestaurant = { ...restaurant, isActive: false };
+    consumerEligibility.findConsumerVisibleRestaurants.mockResolvedValue([
       restaurant,
+      closedRestaurant,
     ]);
 
     const result = await service.findAll(
@@ -161,29 +167,27 @@ describe('RestaurantsService', () => {
     );
 
     expect(
-      consumerEligibility.findConsumerAvailableRestaurants,
-    ).toHaveBeenCalledWith(
-      {},
-      undefined,
-      new Date('2026-03-23T09:00:00.000Z'),
-      expect.any(Object),
-      { skip: 0, limit: 10 },
-    );
-    expect(result).toHaveLength(1);
+      consumerEligibility.findConsumerVisibleRestaurants,
+    ).toHaveBeenCalledWith({}, undefined, expect.any(Object), {
+      skip: 0,
+      limit: 10,
+    });
+    expect(result).toHaveLength(2);
     expect(result[0].name).toBe('Verified Restaurant');
+    expect(result[0].isOpen).toBe(true);
+    expect(result[1].isOpen).toBe(false);
   });
 
   it('passes search filters through the shared consumer eligibility service', async () => {
-    consumerEligibility.findConsumerAvailableRestaurants.mockResolvedValue([]);
+    consumerEligibility.findConsumerVisibleRestaurants.mockResolvedValue([]);
 
     const result = await service.search('amala', 0, 10);
 
     expect(
-      consumerEligibility.findConsumerAvailableRestaurants,
+      consumerEligibility.findConsumerVisibleRestaurants,
     ).toHaveBeenCalledWith(
       { $text: { $search: 'amala' } },
       { score: { $meta: 'textScore' } },
-      expect.any(Date),
       expect.any(Object),
       { skip: 0, limit: 10 },
     );

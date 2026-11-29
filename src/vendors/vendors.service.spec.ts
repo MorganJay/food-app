@@ -28,8 +28,8 @@ describe('VendorsService', () => {
     save: jest.fn().mockResolvedValue(true),
   };
   let mockConsumerEligibility: {
-    getConsumerAvailableVendorIds: jest.Mock;
-    assertConsumerAvailableVendor: jest.Mock;
+    getConsumerVisibleVendorIds: jest.Mock;
+    assertConsumerVisibleVendor: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -74,8 +74,8 @@ describe('VendorsService', () => {
       exec: jest.fn(),
     };
     mockConsumerEligibility = {
-      getConsumerAvailableVendorIds: jest.fn().mockResolvedValue(['vendor123']),
-      assertConsumerAvailableVendor: jest.fn().mockResolvedValue(mockVendor),
+      getConsumerVisibleVendorIds: jest.fn().mockResolvedValue(['vendor123']),
+      assertConsumerVisibleVendor: jest.fn().mockResolvedValue(mockVendor),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -130,7 +130,7 @@ describe('VendorsService', () => {
       expect(result).not.toHaveProperty('ninDocument');
       expect(result).not.toHaveProperty('selfie');
       expect(
-        mockConsumerEligibility.assertConsumerAvailableVendor,
+        mockConsumerEligibility.assertConsumerVisibleVendor,
       ).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
     });
   });

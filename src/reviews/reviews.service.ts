@@ -51,7 +51,7 @@ export class ReviewsService {
       .lean()
       .exec();
     if (!product) throw new NotFoundException('Product not found');
-    await this.consumerEligibility.assertConsumerAvailable(
+    await this.consumerEligibility.assertConsumerVisible(
       product.restaurantId.toString(),
     );
 
@@ -73,7 +73,7 @@ export class ReviewsService {
     if (!Types.ObjectId.isValid(vendorId)) {
       throw new NotFoundException('Vendor not found');
     }
-    await this.consumerEligibility.assertConsumerAvailableVendor(vendorId);
+    await this.consumerEligibility.assertConsumerVisibleVendor(vendorId);
     const reviews = await this.reviewModel
       .find({ vendorId, isDeleted: { $ne: true } })
       .select(

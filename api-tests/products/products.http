@@ -1,0 +1,101 @@
+### Product API checks
+### Select local, test, or prod from the REST Client environment selector.
+### The selected environment's baseURL is read from .vscode/settings.json.
+### Replace the token placeholder with a valid vendor access token.
+### Change restaurantId to an ID from the selected environment before sending.
+###
+### Access model:
+### GET /products, GET /products/search, and GET /products/:id are public consumer reads.
+### GET /products/restaurant/:restaurantId is optional-auth: a valid vendor token
+### returns the vendor menu; without it, vendor approval is enforced and closed
+### stores remain browsable with restaurantIsOpen: false.
+### GET /products/restaurant/:restaurantId/manage is explicitly vendor/admin protected.
+### POST, PUT, and DELETE require authentication and vendor ownership.
+
+@restaurantId = 6b09de0140cbb63799269fa6
+@existingProductId = 6b09dfd640cbb63799269fda
+@token = vendor_access_token_here
+### PUBLIC: list products from approved vendors, including closed stores.
+### Closed-store products include restaurantIsOpen: false.
+GET {{baseURL}}/products
+
+###
+
+GET {{baseURL}}/products/{{existingProductId}}
+
+### PUBLIC: search consumer-visible products
+GET {{baseURL}}/products/search?q=rice
+
+###
+
+### VENDOR: exact restaurant-menu endpoint with vendor token
+### If this returns [] but /manage returns products, the token was not accepted as a vendor.
+GET {{baseURL}}/products/restaurant/{{restaurantId}}
+Authorization: Bearer {{token}}
+
+###
+
+### Get a restaurant menu as a consumer (no Authorization header)
+### Closed approved restaurants return products with restaurantIsOpen: false.
+### Unapproved vendors still return 404.
+GET {{baseURL}}/products/restaurant/{{restaurantId}}
+
+###
+
+### PUBLIC: get an existing product by ID as a consumer
+### Closed approved restaurants return the product with restaurantIsOpen: false.
+GET {{baseURL}}/products/{{existingProductId}}
+
+###
+
+### PROTECTED: get a restaurant menu through the management route (requires vendor token)
+GET {{baseURL}}/products/restaurant/{{restaurantId}}/manage
+Authorization: Bearer {{token}}
+
+###
+
+### Create a product for this restaurant (requires vendor token)
+# @name createProduct
+POST {{baseURL}}/products/restaurant
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "restaurantId": "{{restaurantId}}",
+  "name": "API test meal {{$guid}}",
+  "description": "Created with the products.http REST Client checks",
+  "price": 2500,
+  "unit": "portion",
+  "prepTime": 15,
+  "category": "API test",
+  "isAvailable": true,
+  "choiceGroups": []
+}
+
+###
+
+### Retrieve the product created above by its returned ID
+GET {{baseURL}}/products/{{createProduct.response.body.$.id}}
+
+###
+
+### Verify the created product appears in this restaurant's vendor menu
+GET {{baseURL}}/products/restaurant/{{restaurantId}}
+Authorization: Bearer {{token}}
+
+###
+
+### Update the created product (requires vendor token)
+PUT {{baseURL}}/products/{{createProduct.response.body.$.id}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "description": "Updated by the products.http REST Client checks"
+}
+
+###
+
+### Delete the created test product (soft delete; requires vendor token)
+DELETE {{baseURL}}/products/{{createProduct.response.body.$.id}}
+Authorization: Bearer {{token}}

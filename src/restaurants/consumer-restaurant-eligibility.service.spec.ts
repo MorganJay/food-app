@@ -81,6 +81,18 @@ describe('ConsumerRestaurantEligibilityService', () => {
     });
   });
 
+  it('keeps an approved restaurant visible when closed and reports its open state', async () => {
+    const closedRestaurant = { ...openRestaurant, isActive: false };
+    restaurantModel.findOne.mockReturnValue(query(closedRestaurant));
+
+    await expect(
+      service.assertConsumerVisible(openRestaurant._id),
+    ).resolves.toBe(closedRestaurant);
+    expect(
+      service.isRestaurantOpen(closedRestaurant, mondayDuringBusinessHours),
+    ).toBe(false);
+  });
+
   it.each(['pending', 'rejected', 'suspended'])(
     'hides a %s vendor whose approval flag is false',
     async () => {
@@ -144,6 +156,43 @@ describe('ConsumerRestaurantEligibilityService', () => {
       score: { $meta: 'textScore' },
     });
     expect(restaurants).toEqual([openRestaurant]);
+  });
+
+  it('lists approved restaurants while preserving their closed/open schedule state', async () => {
+    vendorModel.find.mockReturnValue(
+      query([{ _id: 'vendor-1', userId: 'user-1' }]),
+    );
+    userModel.find.mockReturnValue(query([{ _id: 'user-1' }]));
+    const closedRestaurant = { ...openRestaurant, isActive: false };
+    const restaurantQuery = {
+      select: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([openRestaurant, closedRestaurant]),
+    };
+    restaurantModel.find.mockReturnValue(restaurantQuery);
+
+    const restaurants = await service.findConsumerVisibleRestaurants(
+      {},
+      undefined,
+      undefined,
+      { skip: 0, limit: 10 },
+    );
+
+    expect(restaurantModel.find).toHaveBeenCalledWith({
+      isDeleted: { $ne: true },
+      vendorId: { $in: ['vendor-1'] },
+    });
+    expect(restaurantQuery.skip).toHaveBeenCalledWith(0);
+    expect(restaurantQuery.limit).toHaveBeenCalledWith(10);
+    expect(restaurants).toEqual([openRestaurant, closedRestaurant]);
+    expect(
+      restaurants.map((restaurant) =>
+        service.isRestaurantOpen(restaurant, mondayDuringBusinessHours),
+      ),
+    ).toEqual([true, false]);
   });
 
   it('scans query pages until it has enough open restaurants for the requested page', async () => {

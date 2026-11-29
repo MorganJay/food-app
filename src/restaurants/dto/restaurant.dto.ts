@@ -248,6 +248,13 @@ export class RestaurantResponseDto {
   @ApiProperty({ example: true })
   isActive: boolean;
 
+  @ApiProperty({
+    description:
+      'Whether the restaurant is currently open based on manual status and schedule',
+    example: false,
+  })
+  isOpen: boolean;
+
   @ApiProperty({ example: '08:00' })
   openHours: string;
 

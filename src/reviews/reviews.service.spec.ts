@@ -37,8 +37,8 @@ describe('ReviewsService consumer reads', () => {
       }),
     };
     eligibility = {
-      assertConsumerAvailable: jest.fn().mockResolvedValue({}),
-      assertConsumerAvailableVendor: jest.fn().mockResolvedValue({}),
+      assertConsumerVisible: jest.fn().mockResolvedValue({}),
+      assertConsumerVisibleVendor: jest.fn().mockResolvedValue({}),
     };
     service = new ReviewsService(
       reviewModel,
@@ -48,8 +48,8 @@ describe('ReviewsService consumer reads', () => {
     );
   });
 
-  it('checks product/store eligibility before returning product reviews', async () => {
-    eligibility.assertConsumerAvailable.mockRejectedValue(
+  it('checks vendor approval before returning product reviews', async () => {
+    eligibility.assertConsumerVisible.mockRejectedValue(
       new NotFoundException(),
     );
 
@@ -78,7 +78,7 @@ describe('ReviewsService consumer reads', () => {
   it('requires an eligible vendor before returning vendor reviews', async () => {
     await service.findByVendor(vendorId);
 
-    expect(eligibility.assertConsumerAvailableVendor).toHaveBeenCalledWith(
+    expect(eligibility.assertConsumerVisibleVendor).toHaveBeenCalledWith(
       vendorId,
     );
     expect(reviewModel.find).toHaveBeenCalledWith({

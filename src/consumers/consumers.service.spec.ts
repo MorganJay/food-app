@@ -9,7 +9,7 @@ describe('ConsumersService consumer visibility', () => {
       findOneAndUpdate: jest.fn(),
     };
     const eligibility: any = {
-      getConsumerAvailableRestaurantIds: jest.fn().mockResolvedValue([]),
+      getConsumerVisibleRestaurantIds: jest.fn().mockResolvedValue([]),
     };
     const service = new ConsumersService(consumerModel, {} as any, eligibility);
 
@@ -33,14 +33,14 @@ describe('ConsumersService consumer visibility', () => {
       }),
     };
     const eligibility: any = {
-      assertConsumerAvailable: jest.fn(),
-      getConsumerAvailableRestaurantIds: jest.fn().mockResolvedValue([]),
+      assertConsumerVisible: jest.fn(),
+      getConsumerVisibleRestaurantIds: jest.fn().mockResolvedValue([]),
     };
     const service = new ConsumersService(consumerModel, {} as any, eligibility);
 
     const result = await service.toggleFavorite('consumer-1', favoriteId);
 
-    expect(eligibility.assertConsumerAvailable).not.toHaveBeenCalled();
+    expect(eligibility.assertConsumerVisible).not.toHaveBeenCalled();
     expect(result.favorites).toEqual([]);
   });
 });

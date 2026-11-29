@@ -43,22 +43,22 @@ export class ConsumersService {
       .sort({ isDefault: -1, updatedAt: -1 })
       .lean()
       .exec();
-    const availableFavorites =
-      await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+    const visibleFavorites =
+      await this.consumerEligibility.getConsumerVisibleRestaurantIds(
         consumer.favorites || [],
       );
-    return this.mapConsumerResponse(consumer, addresses, availableFavorites);
+    return this.mapConsumerResponse(consumer, addresses, visibleFavorites);
   }
 
   async updateProfile(userId: string, updateData: any) {
     if (updateData.favorites !== undefined) {
-      const availableFavorites =
-        await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+      const visibleFavorites =
+        await this.consumerEligibility.getConsumerVisibleRestaurantIds(
           updateData.favorites,
         );
-      const availableFavoriteSet = new Set(availableFavorites);
+      const visibleFavoriteSet = new Set(visibleFavorites);
       if (
-        updateData.favorites.some((id: string) => !availableFavoriteSet.has(id))
+        updateData.favorites.some((id: string) => !visibleFavoriteSet.has(id))
       ) {
         throw new NotFoundException('Restaurant not found');
       }
@@ -68,11 +68,11 @@ export class ConsumersService {
       .findOneAndUpdate({ userId }, updateData, { new: true, upsert: true })
       .exec();
 
-    const availableFavorites =
-      await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+    const visibleFavorites =
+      await this.consumerEligibility.getConsumerVisibleRestaurantIds(
         consumer.favorites || [],
       );
-    return this.mapConsumerResponse(consumer, [], availableFavorites);
+    return this.mapConsumerResponse(consumer, [], visibleFavorites);
   }
 
   async toggleFavorite(userId: string, restaurantId: string) {
@@ -82,7 +82,7 @@ export class ConsumersService {
 
     const consumer = await this.consumerModel.findOne({ userId }).exec();
     if (!consumer) {
-      await this.consumerEligibility.assertConsumerAvailable(restaurantId);
+      await this.consumerEligibility.assertConsumerVisible(restaurantId);
       const newConsumer = await this.consumerModel.create({
         userId,
         favorites: [restaurantId],
@@ -97,16 +97,16 @@ export class ConsumersService {
         (id) => id !== restaurantId,
       );
     } else {
-      await this.consumerEligibility.assertConsumerAvailable(restaurantId);
+      await this.consumerEligibility.assertConsumerVisible(restaurantId);
       consumer.favorites.push(restaurantId);
     }
     await consumer.save();
 
-    const availableFavorites =
-      await this.consumerEligibility.getConsumerAvailableRestaurantIds(
+    const visibleFavorites =
+      await this.consumerEligibility.getConsumerVisibleRestaurantIds(
         consumer.favorites,
       );
-    return this.mapConsumerResponse(consumer, [], availableFavorites);
+    return this.mapConsumerResponse(consumer, [], visibleFavorites);
   }
 
   // async toggleFavorite(userId: string, vendorId: string) {

@@ -121,7 +121,34 @@ describe('Consumer menu access API (e2e)', () => {
       .expect(404);
   });
 
-  it('returns 404 for direct product and restaurant-menu lookups', async () => {
+  it('keeps approved closed-store details and menus visible with a closed status', async () => {
+    restaurantsService.findById.mockResolvedValue({
+      id: 'restaurant-1',
+      isOpen: false,
+    });
+    productsService.findById.mockResolvedValue({
+      id: 'product-1',
+      restaurantIsOpen: false,
+    });
+    productsService.findByRestaurant.mockResolvedValue([
+      { id: 'product-1', restaurantIsOpen: false },
+    ]);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/restaurants/restaurant-1')
+      .expect(200)
+      .expect({ id: 'restaurant-1', isOpen: false });
+    await request(app.getHttpServer())
+      .get('/api/v1/products/product-1')
+      .expect(200)
+      .expect({ id: 'product-1', restaurantIsOpen: false });
+    await request(app.getHttpServer())
+      .get('/api/v1/products/restaurant/restaurant-1')
+      .expect(200)
+      .expect([{ id: 'product-1', restaurantIsOpen: false }]);
+  });
+
+  it('returns 404 when direct menu lookups target an unapproved vendor', async () => {
     productsService.findById.mockRejectedValue(
       new NotFoundException('Product not found'),
     );
@@ -147,7 +174,7 @@ describe('Consumer menu access API (e2e)', () => {
       .expect(404);
   });
 
-  it('returns 404 for reviews belonging to an unavailable vendor or store', async () => {
+  it('returns 404 for reviews belonging to an unapproved vendor or store', async () => {
     reviewsService.findByProduct.mockRejectedValue(
       new NotFoundException('Product not found'),
     );

@@ -55,6 +55,8 @@ export class ProductsService {
     if (restaurant.vendorId.toString() !== vendorId.toString()) {
       throw new ForbiddenException('You do not own this restaurant');
     }
+
+    return restaurant;
   }
 
   private parseChoiceGroups(choiceGroupsInput: any[]): any[] {
@@ -129,15 +131,19 @@ export class ProductsService {
   }
 
   async findAll(skip: number = 0, limit: number = 10) {
-    const restaurantIds =
-      await this.consumerEligibility.getConsumerAvailableRestaurantIds();
-    if (restaurantIds.length === 0) return [];
+    const restaurantStates =
+      await this.consumerEligibility.getConsumerVisibleRestaurantStates();
+    if (restaurantStates.length === 0) return [];
+
+    const restaurantOpenById = new Map(
+      restaurantStates.map(({ id, isOpen }) => [id, isOpen]),
+    );
 
     const products = await this.productModel
       .find({
         isAvailable: true,
         isDeleted: { $ne: true },
-        restaurantId: { $in: restaurantIds },
+        restaurantId: { $in: restaurantStates.map(({ id }) => id) },
       })
       .select(PRODUCT_RESPONSE_FIELDS)
       .skip(skip)
@@ -145,7 +151,12 @@ export class ProductsService {
       .lean()
       .exec();
 
-    return products.map((product) => this.mapProductResponse(product));
+    return products.map((product) =>
+      this.mapProductResponse(
+        product,
+        restaurantOpenById.get(product.restaurantId.toString()),
+      ),
+    );
   }
 
   async findByRestaurant(
@@ -153,7 +164,10 @@ export class ProductsService {
     skip: number = 0,
     limit: number = 20,
   ) {
-    await this.consumerEligibility.assertConsumerAvailable(restaurantId);
+    const restaurant =
+      await this.consumerEligibility.assertConsumerVisible(restaurantId);
+    const restaurantIsOpen =
+      this.consumerEligibility.isRestaurantOpen(restaurant);
     const products = await this.productModel
       .find({
         restaurantId,
@@ -166,7 +180,9 @@ export class ProductsService {
       .lean()
       .exec();
 
-    return products.map((product) => this.mapProductResponse(product));
+    return products.map((product) =>
+      this.mapProductResponse(product, restaurantIsOpen),
+    );
   }
 
   async findByRestaurantForManagement(
@@ -175,10 +191,23 @@ export class ProductsService {
     skip: number = 0,
     limit: number = 20,
   ) {
+    let restaurant;
     if (requester.role === UserRole.VENDOR) {
       const vendorId = await this.getVendorIdByUserId(requester.sub);
-      await this.assertRestaurantOwnedByVendor(restaurantId, vendorId);
+      restaurant = await this.assertRestaurantOwnedByVendor(
+        restaurantId,
+        vendorId,
+      );
+    } else {
+      restaurant = await this.restaurantModel
+        .findById(restaurantId)
+        .select('isActive workingDays openHours closeHours')
+        .lean()
+        .exec();
     }
+    const restaurantIsOpen = restaurant
+      ? this.consumerEligibility.isRestaurantOpen(restaurant)
+      : undefined;
 
     const products = await this.productModel
       .find({ restaurantId })
@@ -188,7 +217,9 @@ export class ProductsService {
       .lean()
       .exec();
 
-    return products.map((product) => this.mapProductResponse(product));
+    return products.map((product) =>
+      this.mapProductResponse(product, restaurantIsOpen),
+    );
   }
 
   async findById(id: string) {
@@ -208,10 +239,13 @@ export class ProductsService {
     if (!product) {
       throw new NotFoundException(`Product with ID ${id} not found`);
     }
-    await this.consumerEligibility.assertConsumerAvailable(
+    const restaurant = await this.consumerEligibility.assertConsumerVisible(
       product.restaurantId.toString(),
     );
-    return this.mapProductResponse(product);
+    return this.mapProductResponse(
+      product,
+      this.consumerEligibility.isRestaurantOpen(restaurant),
+    );
   }
 
   async findAllForManagement(skip: number = 0, limit: number = 10) {
@@ -226,9 +260,13 @@ export class ProductsService {
   }
 
   async search(query: string, skip: number = 0, limit: number = 20) {
-    const restaurantIds =
-      await this.consumerEligibility.getConsumerAvailableRestaurantIds();
-    if (restaurantIds.length === 0) return [];
+    const restaurantStates =
+      await this.consumerEligibility.getConsumerVisibleRestaurantStates();
+    if (restaurantStates.length === 0) return [];
+
+    const restaurantOpenById = new Map(
+      restaurantStates.map(({ id, isOpen }) => [id, isOpen]),
+    );
 
     const products = await this.productModel
       .find(
@@ -236,7 +274,7 @@ export class ProductsService {
           $text: { $search: query },
           isAvailable: true,
           isDeleted: { $ne: true },
-          restaurantId: { $in: restaurantIds },
+          restaurantId: { $in: restaurantStates.map(({ id }) => id) },
         },
         { score: { $meta: 'textScore' } },
       )
@@ -247,7 +285,12 @@ export class ProductsService {
       .lean()
       .exec();
 
-    return products.map((product) => this.mapProductResponse(product));
+    return products.map((product) =>
+      this.mapProductResponse(
+        product,
+        restaurantOpenById.get(product.restaurantId.toString()),
+      ),
+    );
   }
 
   async update(productId: string, userId: string, updateDto: UpdateProductDto) {
@@ -345,7 +388,10 @@ export class ProductsService {
     return { status: 'ok', message: 'Product deleted successfully' };
   }
 
-  private mapProductResponse(product: any): ProductResponseDto {
+  private mapProductResponse(
+    product: any,
+    restaurantIsOpen?: boolean,
+  ): ProductResponseDto {
     return {
       id: product._id.toString(),
       name: product.name,
@@ -359,6 +405,7 @@ export class ProductsService {
         : undefined,
       isAvailable: product.isAvailable,
       restaurantId: product.restaurantId.toString(),
+      restaurantIsOpen,
       choiceGroups: product.choiceGroups || [],
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,

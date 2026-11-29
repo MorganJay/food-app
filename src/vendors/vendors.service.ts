@@ -37,7 +37,7 @@ export class VendorsService {
     sortBy: string = 'avgRating',
   ) {
     const vendorIds =
-      await this.consumerEligibility.getConsumerAvailableVendorIds();
+      await this.consumerEligibility.getConsumerVisibleVendorIds();
     if (vendorIds.length === 0) return [];
 
     const vendors = await this.vendorModel
@@ -60,7 +60,7 @@ export class VendorsService {
     }
 
     const vendor =
-      await this.consumerEligibility.assertConsumerAvailableVendor(id);
+      await this.consumerEligibility.assertConsumerVisibleVendor(id);
     return this.mapVendorResponse(vendor);
   }
 

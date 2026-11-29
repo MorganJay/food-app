@@ -5,11 +5,17 @@ import { Model, Types } from 'mongoose';
 import { Restaurant, RestaurantDocument } from '../schemas/Restaurant.schema';
 import { Vendor, VendorDocument } from '../schemas/Vendor.schema';
 import { User, UserDocument, UserRole } from '../schemas/User.schema';
+import { RestaurantSchedule } from './restaurant-availability';
 import { isRestaurantCurrentlyOpen } from './restaurant-availability';
 
 interface RestaurantPage {
   skip: number;
   limit: number;
+}
+
+export interface ConsumerRestaurantState {
+  id: string;
+  isOpen: boolean;
 }
 
 @Injectable()
@@ -77,6 +83,108 @@ export class ConsumerRestaurantEligibilityService {
       vendorIds,
       page,
     );
+  }
+
+  async findConsumerVisibleRestaurants(
+    baseFilter: Record<string, unknown> = {},
+    sort?: Record<string, any>,
+    projection?: Record<string, 1>,
+    page?: RestaurantPage,
+  ): Promise<any[]> {
+    const vendorIds = await this.getEligibleVendorIds();
+    if (vendorIds.length === 0) return [];
+
+    const filter = { ...baseFilter };
+    const requestedVendorId = filter.vendorId;
+    delete filter.vendorId;
+
+    const queryFilter = {
+      ...filter,
+      isDeleted: { $ne: true },
+      vendorId: {
+        $in: vendorIds,
+        ...(typeof requestedVendorId === 'string'
+          ? { $eq: requestedVendorId }
+          : {}),
+      },
+    };
+    const query = this.restaurantModel
+      .find(queryFilter)
+      .select(projection || {});
+    if (sort) query.sort(sort);
+
+    if (page) {
+      const skip = Number.isFinite(page.skip) ? Math.max(0, page.skip) : 0;
+      const limit = Number.isFinite(page.limit)
+        ? Math.min(100, Math.max(0, page.limit))
+        : 0;
+      query.skip(skip).limit(limit);
+    }
+
+    return query.lean().exec();
+  }
+
+  async getConsumerVisibleRestaurantStates(
+    restaurantIds?: string[],
+    now: Date = new Date(),
+  ): Promise<ConsumerRestaurantState[]> {
+    if (restaurantIds && restaurantIds.length === 0) return [];
+
+    const restaurants = await this.findConsumerVisibleRestaurants(
+      restaurantIds ? { _id: { $in: restaurantIds } } : {},
+      undefined,
+      {
+        _id: 1,
+        isActive: 1,
+        workingDays: 1,
+        openHours: 1,
+        closeHours: 1,
+      },
+    );
+
+    return restaurants.map((restaurant) => ({
+      id: restaurant._id.toString(),
+      isOpen: this.isRestaurantOpen(restaurant, now),
+    }));
+  }
+
+  async getConsumerVisibleRestaurantIds(
+    restaurantIds?: string[],
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    const states = await this.getConsumerVisibleRestaurantStates(
+      restaurantIds,
+      now,
+    );
+    return states.map((restaurant) => restaurant.id);
+  }
+
+  async getConsumerVisibleVendorIds(): Promise<string[]> {
+    const restaurants = await this.findConsumerVisibleRestaurants(
+      {},
+      undefined,
+      {
+        vendorId: 1,
+        isActive: 1,
+        workingDays: 1,
+        openHours: 1,
+        closeHours: 1,
+      },
+    );
+    return [
+      ...new Set(
+        restaurants
+          .filter((restaurant) => restaurant.vendorId)
+          .map((restaurant) => restaurant.vendorId.toString()),
+      ),
+    ];
+  }
+
+  isRestaurantOpen(
+    restaurant: RestaurantSchedule,
+    now: Date = new Date(),
+  ): boolean {
+    return isRestaurantCurrentlyOpen(restaurant, now, this.getStoreTimeZone());
   }
 
   private async findAvailableRestaurantsForVendors(
@@ -184,6 +292,28 @@ export class ConsumerRestaurantEligibilityService {
     vendorId: string,
     now: Date = new Date(),
   ): Promise<any> {
+    const vendor = await this.assertConsumerVisibleVendor(vendorId);
+    const restaurants = await this.findConsumerAvailableRestaurants(
+      { vendorId },
+      undefined,
+      now,
+      {
+        _id: 1,
+        isActive: 1,
+        workingDays: 1,
+        openHours: 1,
+        closeHours: 1,
+      },
+      undefined,
+    );
+    if (restaurants.length === 0) {
+      throw new NotFoundException('Vendor not found');
+    }
+
+    return vendor;
+  }
+
+  async assertConsumerVisibleVendor(vendorId: string): Promise<any> {
     const vendor = await this.vendorModel
       .findOne({
         _id: vendorId,
@@ -210,18 +340,12 @@ export class ConsumerRestaurantEligibilityService {
       .exec();
     if (!vendorUser) throw new NotFoundException('Vendor not found');
 
-    const restaurants = await this.findAvailableRestaurantsForVendors(
+    const restaurants = await this.findConsumerVisibleRestaurants(
       { vendorId },
       undefined,
-      now,
       {
         _id: 1,
-        isActive: 1,
-        workingDays: 1,
-        openHours: 1,
-        closeHours: 1,
       },
-      [vendorId],
     );
     if (restaurants.length === 0) {
       throw new NotFoundException('Vendor not found');
@@ -230,9 +354,8 @@ export class ConsumerRestaurantEligibilityService {
     return vendor;
   }
 
-  async assertConsumerAvailable(
+  async assertConsumerVisible(
     restaurantId: string,
-    now: Date = new Date(),
   ): Promise<RestaurantDocument> {
     if (!Types.ObjectId.isValid(restaurantId)) {
       throw new NotFoundException('Restaurant not found');
@@ -244,12 +367,7 @@ export class ConsumerRestaurantEligibilityService {
         '_id name description vendorId bannerImage categories workingDays orderType isActive openHours closeHours address location rating reviewCount createdAt updatedAt',
       )
       .exec();
-    if (
-      !restaurant ||
-      !isRestaurantCurrentlyOpen(restaurant, now, this.getStoreTimeZone())
-    ) {
-      throw new NotFoundException('Restaurant not found');
-    }
+    if (!restaurant) throw new NotFoundException('Restaurant not found');
 
     const vendor = await this.vendorModel
       .findOne({
@@ -273,6 +391,18 @@ export class ConsumerRestaurantEligibilityService {
       .lean()
       .exec();
     if (!vendorUser) throw new NotFoundException('Restaurant not found');
+
+    return restaurant;
+  }
+
+  async assertConsumerAvailable(
+    restaurantId: string,
+    now: Date = new Date(),
+  ): Promise<RestaurantDocument> {
+    const restaurant = await this.assertConsumerVisible(restaurantId);
+    if (!this.isRestaurantOpen(restaurant, now)) {
+      throw new NotFoundException('Restaurant not found');
+    }
 
     return restaurant;
   }

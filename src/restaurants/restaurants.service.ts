@@ -133,22 +133,20 @@ export class RestaurantsService {
 
   async findAll(skip: number = 0, limit: number = 10, now: Date = new Date()) {
     const restaurants =
-      await this.consumerEligibility.findConsumerAvailableRestaurants(
+      await this.consumerEligibility.findConsumerVisibleRestaurants(
         {},
         undefined,
-        now,
         RESTAURANT_RESPONSE_PROJECTION,
         { skip, limit },
       );
     return restaurants.map((restaurant) =>
-      this.mapRestaurantResponse(restaurant),
+      this.mapRestaurantResponse(restaurant, now),
     );
   }
 
-  async findById(id: string) {
-    const restaurant =
-      await this.consumerEligibility.assertConsumerAvailable(id);
-    return this.mapRestaurantResponse(restaurant);
+  async findById(id: string, now: Date = new Date()) {
+    const restaurant = await this.consumerEligibility.assertConsumerVisible(id);
+    return this.mapRestaurantResponse(restaurant, now);
   }
 
   async findNearby(
@@ -158,7 +156,7 @@ export class RestaurantsService {
     now: Date = new Date(),
   ) {
     const restaurants =
-      await this.consumerEligibility.findConsumerAvailableRestaurants(
+      await this.consumerEligibility.findConsumerVisibleRestaurants(
         {
           location: {
             $near: {
@@ -171,12 +169,11 @@ export class RestaurantsService {
           },
         },
         undefined,
-        now,
         RESTAURANT_RESPONSE_PROJECTION,
       );
 
     return restaurants.map((restaurant) =>
-      this.mapRestaurantResponse(restaurant),
+      this.mapRestaurantResponse(restaurant, now),
     );
   }
 
@@ -187,16 +184,15 @@ export class RestaurantsService {
     now: Date = new Date(),
   ) {
     const restaurants =
-      await this.consumerEligibility.findConsumerAvailableRestaurants(
+      await this.consumerEligibility.findConsumerVisibleRestaurants(
         { $text: { $search: query } },
         { score: { $meta: 'textScore' } },
-        now,
         RESTAURANT_RESPONSE_PROJECTION,
         { skip, limit },
       );
 
     return restaurants.map((restaurant) =>
-      this.mapRestaurantResponse(restaurant),
+      this.mapRestaurantResponse(restaurant, now),
     );
   }
 
@@ -393,13 +389,17 @@ export class RestaurantsService {
     };
   }
 
-  private mapRestaurantResponse(restaurant: any): RestaurantResponseDto {
+  private mapRestaurantResponse(
+    restaurant: any,
+    now: Date = new Date(),
+  ): RestaurantResponseDto {
     return {
       id: restaurant._id.toString(),
       name: restaurant.name,
       description: restaurant.description,
       vendorId: restaurant.vendorId,
       isActive: restaurant.isActive,
+      isOpen: this.consumerEligibility.isRestaurantOpen(restaurant, now),
       openHours: restaurant.openHours,
       closeHours: restaurant.closeHours,
       workingDays: restaurant.workingDays || [],

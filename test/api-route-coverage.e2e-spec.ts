@@ -25,7 +25,7 @@ import {
   Restaurant,
   RestaurantDocument,
 } from '../src/schemas/Restaurant.schema';
-import { UserRole } from '../src/schemas/User.schema';
+import { User, UserDocument, UserRole } from '../src/schemas/User.schema';
 import { Vendor, VendorDocument } from '../src/schemas/Vendor.schema';
 
 interface ApiRoute {
@@ -398,6 +398,126 @@ describe('Backend API route coverage (e2e)', () => {
         await restaurantModel.deleteOne({ _id: restaurantId }).exec();
       }
       await vendorModel.deleteOne({ userId }).exec();
+    }
+  });
+
+  it('lets consumers browse an approved closed store but blocks adding its meals to a cart', async () => {
+    const userId = new Types.ObjectId().toString();
+    const vendorToken = app.get(JwtService).sign({
+      sub: userId,
+      role: UserRole.VENDOR,
+    });
+    const consumerToken = app.get(JwtService).sign({
+      sub: new Types.ObjectId().toString(),
+      role: UserRole.CONSUMER,
+    });
+    const userModel = app.get<Model<UserDocument>>(getModelToken(User.name));
+    const vendorModel = app.get<Model<VendorDocument>>(
+      getModelToken(Vendor.name),
+    );
+    const restaurantModel = app.get<Model<RestaurantDocument>>(
+      getModelToken(Restaurant.name),
+    );
+    const productModel = app.get<Model<ProductDocument>>(
+      getModelToken(Product.name),
+    );
+    const businessName = `Approved closed-store test ${userId}`;
+    let restaurantId: string | undefined;
+    let productId: string | undefined;
+
+    try {
+      await userModel.create({
+        _id: userId,
+        username: `closed-store-${userId}`,
+        firstName: 'Closed',
+        lastName: 'Store',
+        email: `${userId}@example.test`,
+        phoneNumber: `+${userId}`,
+        role: UserRole.VENDOR,
+        isActive: true,
+      });
+      const location = { type: 'Point', coordinates: [3.947, 7.3775] };
+      const vendor = await vendorModel.create({
+        userId,
+        businessName,
+        location,
+        isVerified: true,
+      });
+      const restaurant = await restaurantModel.create({
+        name: `Approved closed restaurant ${userId}`,
+        vendorId: vendor._id.toString(),
+        location,
+        isActive: false,
+        workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+        openHours: '08:00',
+        closeHours: '22:00',
+        bannerImage: {
+          secure_url: 'https://example.test/banner.jpg',
+          public_id: `approved-closed-test-${userId}`,
+        },
+      });
+      restaurantId = restaurant._id.toString();
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/api/v1/products/restaurant')
+        .set('Authorization', `Bearer ${vendorToken}`)
+        .send({
+          restaurantId,
+          name: 'Approved closed-store meal',
+          description: 'Visible to consumers while the store is closed',
+          price: 1800,
+          unit: 'portion',
+          category: 'Main meals',
+        })
+        .expect(201);
+      productId = createResponse.body.id;
+
+      await request(app.getHttpServer())
+        .get(`/api/v1/restaurants/${restaurantId}`)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            id: restaurantId,
+            isActive: false,
+            isOpen: false,
+          }),
+        );
+
+      await request(app.getHttpServer())
+        .get(`/api/v1/products/restaurant/${restaurantId}`)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toContainEqual(
+            expect.objectContaining({
+              id: productId,
+              restaurantId,
+              restaurantIsOpen: false,
+            }),
+          ),
+        );
+
+      await request(app.getHttpServer())
+        .get(`/api/v1/products/${productId}`)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            id: productId,
+            restaurantIsOpen: false,
+          }),
+        );
+
+      await request(app.getHttpServer())
+        .post('/api/v1/carts/items')
+        .set('Authorization', `Bearer ${consumerToken}`)
+        .send({ productId, quantity: 1 })
+        .expect(404);
+    } finally {
+      if (restaurantId) {
+        await productModel.deleteMany({ restaurantId }).exec();
+        await restaurantModel.deleteOne({ _id: restaurantId }).exec();
+      }
+      await vendorModel.deleteOne({ userId }).exec();
+      await userModel.deleteOne({ _id: userId }).exec();
     }
   });
 });

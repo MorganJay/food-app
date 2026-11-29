@@ -257,6 +257,13 @@ export class ProductResponseDto {
   @ApiProperty({ example: '67vendorId123' })
   restaurantId: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Whether the parent restaurant is currently open; closed restaurants can still be browsed but cannot accept orders',
+    example: false,
+  })
+  restaurantIsOpen?: boolean;
+
   @ApiProperty()
   createdAt: Date;
 
