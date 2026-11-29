@@ -382,6 +382,10 @@ describe('Backend API route coverage (e2e)', () => {
           isAvailable: true,
         }),
       );
+
+      await request(app.getHttpServer())
+        .get(`/api/v1/products/restaurant/${restaurantId}`)
+        .expect(404);
     } finally {
       if (restaurantId) {
         await productModel.deleteMany({ restaurantId }).exec();
