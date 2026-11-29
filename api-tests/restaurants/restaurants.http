@@ -1,0 +1,99 @@
+### Restaurant API checks
+### Select local, test, or prod from the REST Client environment selector.
+### The selected environment's baseURL is read from .vscode/settings.json.
+### Replace the token placeholder with a valid vendor access token.
+###
+### Public reads only include restaurants from approved vendors.
+### Closed restaurants remain visible and report isOpen: false.
+### Restaurant creation, updates, and status changes require vendor access.
+### Set existingRestaurantId to a restaurant in the selected environment.
+
+@existingRestaurantId = 6b09de0140cbb63799269fa6
+@token = vendor_access_token_here
+
+### PUBLIC: list restaurants
+GET {{baseURL}}/restaurants?skip=0&limit=10
+
+###
+
+### PUBLIC: search restaurants
+GET {{baseURL}}/restaurants/search?q=rice&skip=0&limit=10
+
+###
+
+### PUBLIC: find restaurants near a coordinate (radius is in kilometers)
+GET {{baseURL}}/restaurants/nearby?latitude=7.3775&longitude=3.947&radius=5
+
+###
+
+### PUBLIC: get restaurant details; response includes isActive and isOpen
+### A closed but approved restaurant should return 200 with isOpen: false.
+GET {{baseURL}}/restaurants/{{existingRestaurantId}}
+
+###
+
+### VENDOR: list restaurants owned by the authenticated vendor
+GET {{baseURL}}/restaurants/vendor
+Authorization: Bearer {{token}}
+
+###
+
+### Create a test restaurant (requires a vendor token)
+# @name createRestaurant
+POST {{baseURL}}/restaurants
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "API test restaurant {{$guid}}",
+  "description": "Created with the restaurants.http REST Client checks",
+  "location": {
+    "address": "Test address, Ibadan",
+    "latitude": 7.3775,
+    "longitude": 3.947
+  },
+  "openHours": "00:00",
+  "closeHours": "23:59",
+  "workingDays": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "orderType": "delivery",
+  "categories": ["API test"],
+  "bannerImage": {
+    "url": "https://example.test/restaurant-banner.jpg",
+    "publicId": "api-test-restaurant-banner"
+  }
+}
+
+###
+
+### Get the restaurant created above; public reads require an approved vendor
+GET {{baseURL}}/restaurants/{{createRestaurant.response.body.$.id}}
+
+###
+
+### Update the created restaurant (requires its owner's vendor token)
+PUT {{baseURL}}/restaurants/{{createRestaurant.response.body.$.id}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "description": "Updated by the restaurants.http REST Client checks",
+  "openHours": "09:00",
+  "closeHours": "21:00",
+  "workingDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+}
+
+###
+
+### Toggle manual open/closed state (requires its owner or admin token)
+### This endpoint flips isActive. A scheduled closed period can also make
+### isOpen false even while isActive remains true.
+PATCH {{baseURL}}/restaurants/{{createRestaurant.response.body.$.id}}/toggle-status
+Authorization: Bearer {{token}}
