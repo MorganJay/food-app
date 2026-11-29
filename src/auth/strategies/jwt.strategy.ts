@@ -25,3 +25,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 }
 
 export class JwtAuthGuard extends AuthGuard('jwt') {}
+
+@Injectable()
+export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
+  handleRequest(err: unknown, user: any) {
+    if (err) throw err;
+    return user || null;
+  }
+}

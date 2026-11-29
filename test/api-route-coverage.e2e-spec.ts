@@ -172,7 +172,10 @@ describe('Backend API route coverage (e2e)', () => {
   });
 
   it('rejects unauthenticated requests on every guarded route', async () => {
-    const routes = discoverApiRoutes(app).filter((route) => route.guarded);
+    const routes = discoverApiRoutes(app).filter(
+      (route) =>
+        route.guarded && route.path !== 'products/restaurant/:restaurantId',
+    );
     expect(routes.length).toBeGreaterThan(50);
 
     for (const route of routes) {
@@ -221,7 +224,10 @@ describe('Backend API route coverage (e2e)', () => {
 
   it('executes every public GET route without an internal server error', async () => {
     const routes = discoverApiRoutes(app).filter(
-      (route) => !route.guarded && route.method === RequestMethod.GET,
+      (route) =>
+        (!route.guarded ||
+          route.path === 'products/restaurant/:restaurantId') &&
+        route.method === RequestMethod.GET,
     );
     expect(routes.length).toBeGreaterThan(5);
 
@@ -370,7 +376,7 @@ describe('Backend API route coverage (e2e)', () => {
         .expect(201);
 
       const menuResponse = await request(app.getHttpServer())
-        .get(`/api/v1/products/restaurant/${restaurantId}/manage`)
+        .get(`/api/v1/products/restaurant/${restaurantId}`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 

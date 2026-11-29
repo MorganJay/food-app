@@ -20,7 +20,10 @@ import {
   ApiBearerAuth,
   ApiBody,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/strategies/jwt.strategy';
+import {
+  JwtAuthGuard,
+  OptionalJwtAuthGuard,
+} from '../auth/strategies/jwt.strategy';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '../schemas/User.schema';
@@ -67,6 +70,7 @@ export class ProductsController {
     );
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('restaurant/:restaurantId')
   @ApiOperation({ summary: 'Get products by restaurant ID' })
   @ApiParam({ name: 'restaurantId', example: '64f123abc...' })
@@ -76,7 +80,17 @@ export class ProductsController {
     @Param('restaurantId') restaurantId: string,
     @Query('skip') skip: string = '0',
     @Query('limit') limit: string = '20',
+    @Req() req,
   ) {
+    if (req.user?.role === UserRole.VENDOR) {
+      return this.productsService.findByRestaurantForManagement(
+        restaurantId,
+        req.user,
+        parseInt(skip, 10),
+        parseInt(limit, 10),
+      );
+    }
+
     return this.productsService.findByRestaurant(
       restaurantId,
       parseInt(skip, 10),

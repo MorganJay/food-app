@@ -6,7 +6,10 @@ import { CartsService } from '../src/carts/carts.service';
 import { DbglService } from '../src/dbgl/dbgl.service';
 import { DeliveryOrdersController } from '../src/delivery-orders/delivery-orders.controller';
 import { DeliveryOrdersService } from '../src/delivery-orders/delivery-orders.service';
-import { JwtAuthGuard } from '../src/auth/strategies/jwt.strategy';
+import {
+  JwtAuthGuard,
+  OptionalJwtAuthGuard,
+} from '../src/auth/strategies/jwt.strategy';
 import { OrdersController } from '../src/orders/orders.controller';
 import { OrdersGateway } from '../src/orders/orders.gateway';
 import { OrdersService } from '../src/orders/orders.service';
@@ -90,6 +93,8 @@ describe('Consumer menu access API (e2e)', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue(mockJwtGuard)
+      .overrideGuard(OptionalJwtAuthGuard)
       .useValue(mockJwtGuard)
       .compile();
 
