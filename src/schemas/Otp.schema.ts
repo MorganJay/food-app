@@ -20,6 +20,9 @@ export class Otp {
 
   @Prop({ default: false })
   consumed: boolean;
+
+  @Prop({ default: false })
+  isResend: boolean;
 }
 
 export const OtpSchema = SchemaFactory.createForClass(Otp);

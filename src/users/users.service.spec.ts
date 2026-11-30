@@ -32,6 +32,7 @@ describe('UsersService', () => {
       phoneNumber: '+100',
       email: 'user@example.com',
       role: 'consumer',
+      isPhoneVerified: false,
       isActive: false,
       isDeleted: true,
     };
@@ -45,11 +46,12 @@ describe('UsersService', () => {
       phoneNumber: '+100',
       email: 'user@example.com',
       role: 'consumer',
+      isPhoneVerified: false,
       isActive: false,
       isDeleted: true,
     });
     expect(select).toHaveBeenCalledWith(
-      '_id phoneNumber email role isActive isDeleted',
+      '_id phoneNumber email role isPhoneVerified isActive isDeleted',
     );
   });
 });

@@ -28,6 +28,27 @@ export class OtpService {
     return code;
   }
 
+  async markResendSent(phone: string, code: string) {
+    const result = await this.otpModel
+      .updateOne({ phone, code }, { $set: { isResend: true } })
+      .exec();
+    if (result.matchedCount === 0) {
+      throw new Error('Cannot mark resend: OTP record was not found');
+    }
+  }
+
+  async lastResendWithin(phone: string, seconds: number) {
+    const since = new Date(Date.now() - seconds * 1000);
+    const recent = await this.otpModel
+      .findOne({
+        phone,
+        isResend: true,
+        createdAt: { $gte: since },
+      })
+      .exec();
+    return !!recent;
+  }
+
   async verify(phone: string, code: string) {
     const doc = await this.otpModel
       .findOne({ phone, code, consumed: false })

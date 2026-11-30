@@ -2,6 +2,7 @@ import { JwtService } from '@nestjs/jwt';
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -88,13 +89,16 @@ export class AuthService {
       dto.phoneNumber,
     );
 
-    if (existingPhoneUser && existingPhoneUser.role !== dto.role) {
-      this.throwRoleMismatch(existingPhoneUser.role, dto.role);
+    if (existingPhoneUser) {
+      return this.continuePendingRegistration(existingPhoneUser, dto.role);
     }
 
     const existingUser = await this.usersService.findDuplicate(dto);
 
     if (existingUser) {
+      if (existingUser.phoneNumber === dto.phoneNumber) {
+        return this.continuePendingRegistration(existingUser, dto.role);
+      }
       throw new BadRequestException('User already exists');
     }
 
@@ -105,10 +109,23 @@ export class AuthService {
       );
     }
 
-    const newUser = await this.usersService.createByPhoneNumber(
-      dto.phoneNumber,
-      dto,
-    );
+    let newUser;
+    try {
+      newUser = await this.usersService.createByPhoneNumber(
+        dto.phoneNumber,
+        dto,
+      );
+    } catch (error) {
+      if (!this.isDuplicateKeyError(error)) throw error;
+
+      const concurrentUser = await this.usersService.findByPhoneNumber(
+        dto.phoneNumber,
+      );
+      if (!concurrentUser) {
+        throw new BadRequestException('User already exists');
+      }
+      return this.continuePendingRegistration(concurrentUser, dto.role);
+    }
 
     if (dto.role === UserRole.VENDOR) {
       const shortPhone = dto.phoneNumber.slice(-4);
@@ -121,16 +138,10 @@ export class AuthService {
       });
     }
 
-    const code = await this.otpService.create(dto.phoneNumber);
-    const deliveryResult = await this.otpDelivery.sendOtp(
-      {
-        phoneNumber: dto.phoneNumber,
-        email: dto.email,
-      },
-      code,
+    return this.createAndSendOtp(
+      { phoneNumber: dto.phoneNumber, email: dto.email },
+      'Registration started. OTP sent. Please verify your phone number using it.',
     );
-
-    return this.otpResponse('OTP sent', code, deliveryResult);
   }
 
   async resendOtp(phoneNumber: string, expectedRole?: UserRole) {
@@ -145,16 +156,11 @@ export class AuthService {
         'Please wait before requesting another code',
       );
 
-    const code = await this.otpService.create(phoneNumber);
-    const deliveryResult = await this.otpDelivery.sendOtp(
-      {
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-      },
-      code,
+    return this.createAndSendOtp(
+      { phoneNumber: user.phoneNumber, email: user.email },
+      'OTP resent',
+      true,
     );
-
-    return this.otpResponse('OTP resent', code, deliveryResult);
   }
 
   async sendVerificationCode(phoneNumber: string, expectedRole?: UserRole) {
@@ -169,16 +175,11 @@ export class AuthService {
         'Please wait before requesting another code',
       );
 
-    const code = await this.otpService.create(phoneNumber);
-    const deliveryResult = await this.otpDelivery.sendOtp(
-      {
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-      },
-      code,
+    return this.createAndSendOtp(
+      { phoneNumber: user.phoneNumber, email: user.email },
+      'Verification code sent',
+      true,
     );
-
-    return this.otpResponse('Verification code sent', code, deliveryResult);
   }
 
   async verifyOtp(phoneNumber: string, code: string, expectedRole?: UserRole) {
@@ -213,13 +214,70 @@ export class AuthService {
         'Please wait before requesting another code',
       );
 
-    const code = await this.otpService.create(phoneNumber);
-    const deliveryResult = await this.otpDelivery.sendOtp(
+    return this.createAndSendOtp(
       { phoneNumber: user.phoneNumber, email: user.email },
-      code,
+      'Password reset code sent',
+      true,
     );
+  }
 
-    return this.otpResponse('Password reset code sent', code, deliveryResult);
+  private async continuePendingRegistration(
+    user: {
+      phoneNumber: string;
+      email: string;
+      role: UserRole;
+      isPhoneVerified?: boolean;
+      isActive?: boolean;
+      isDeleted?: boolean;
+    },
+    expectedRole: UserRole,
+  ) {
+    this.assertExpectedRole(user.role, expectedRole);
+    this.assertAccountEnabled(user);
+
+    if (user.isPhoneVerified) {
+      throw new ConflictException(
+        'This phone number is already registered. Please log in.',
+      );
+    }
+
+    const recentlyResent = await this.otpService.lastResendWithin(
+      user.phoneNumber,
+      60,
+    );
+    if (recentlyResent) {
+      throw new BadRequestException(
+        'An OTP was just sent. Please verify your phone number using the most recent OTP.',
+      );
+    }
+
+    return this.createAndSendOtp(
+      { phoneNumber: user.phoneNumber, email: user.email },
+      'Registration is pending. A new OTP was sent; please verify your phone number using it.',
+      true,
+    );
+  }
+
+  private async createAndSendOtp(
+    recipient: { phoneNumber: string; email: string },
+    message: string,
+    isResend = false,
+  ) {
+    const code = await this.otpService.create(recipient.phoneNumber);
+    const deliveryResult = await this.otpDelivery.sendOtp(recipient, code);
+    if (isResend) {
+      await this.otpService.markResendSent(recipient.phoneNumber, code);
+    }
+    return this.otpResponse(message, code, deliveryResult);
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 11000
+    );
   }
 
   private otpResponse(message: string, code: string, deliveryResult: any) {

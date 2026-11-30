@@ -25,11 +25,17 @@ export class AuthController {
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({
     status: 201,
-    description: 'User registered successfully and OTP sent via SMS and email',
+    description:
+      'Registration started or resumed; OTP sent to verify the phone number',
   })
   @ApiResponse({
     status: 400,
-    description: 'Bad request, validation failed or user already exists',
+    description:
+      'Bad request, validation failed, or an OTP was sent too recently',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Phone number is already registered; user should log in',
   })
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);

@@ -22,6 +22,7 @@ interface UserAuthLookup {
   phoneNumber: string;
   email: string;
   role: UserRole;
+  isPhoneVerified?: boolean;
   isActive?: boolean;
   isDeleted?: boolean;
 }
@@ -77,7 +78,7 @@ export class UsersService {
   async findByPhoneNumber(phoneNumber: string): Promise<UserAuthLookup | null> {
     const user = await this.userModel
       .findOne({ phoneNumber })
-      .select('_id phoneNumber email role isActive isDeleted')
+      .select('_id phoneNumber email role isPhoneVerified isActive isDeleted')
       .lean()
       .exec();
     if (!user) return null;
@@ -86,6 +87,7 @@ export class UsersService {
       phoneNumber: user.phoneNumber,
       email: user.email,
       role: user.role,
+      isPhoneVerified: user.isPhoneVerified,
       isActive: user.isActive,
       isDeleted: user.isDeleted,
     };
