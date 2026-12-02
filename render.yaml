@@ -38,7 +38,7 @@ services:
       - key: INFOBIP_EMAIL_FROM_NAME
         value: Chopbaze
       - key: SMS_PROVIDER
-        value: INFOBIP
+        value: TERMII
       - key: TERMII_API_KEY
         sync: false
       - key: TERMII_BASE_URL
