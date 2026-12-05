@@ -1,6 +1,10 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  Inject,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InfobipProvider } from '../auth/sms/infobip.provider';
 import { SmsProvider } from '../auth/interfaces/sms-provider.interface';
 import { createSmsProvider } from '../auth/sms/sms-provider.factory';
 
@@ -32,15 +36,13 @@ export interface PushNotification {
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
-  private readonly infobipProvider: InfobipProvider;
   private readonly smsProvider: SmsProvider;
   private readonly smsProviderName: string;
 
   constructor(@Inject(ConfigService) private configService: ConfigService) {
-    this.infobipProvider = new InfobipProvider(configService);
-    this.smsProvider = createSmsProvider(configService, this.infobipProvider);
+    this.smsProvider = createSmsProvider(configService);
     this.smsProviderName = (
-      configService.get<string>('SMS_PROVIDER') || 'INFOBIP'
+      configService.get<string>('SMS_PROVIDER') || 'TERMII'
     ).toUpperCase();
   }
 
@@ -82,23 +84,20 @@ export class NotificationsService {
   }
 
   async sendEmail(notification: EmailNotification) {
-    console.log(
-      `[EMAIL OUTGOING] To: ${notification.to} | Subject: "${notification.subject}"`,
+    this.logger.warn(
+      `Email notification not sent: Infobip delivery is disabled; subject=${notification.subject}`,
     );
-    console.log(`[EMAIL BODY]: ${notification.body}`);
-    this.logger.log(`Sending email to ${notification.to}`);
-    return this.infobipProvider.sendEmail(
-      notification.to,
-      notification.subject,
-      notification.body,
+    throw new ServiceUnavailableException(
+      'Email notifications are temporarily unavailable',
     );
   }
 
   async sendWhatsApp(notification: WhatsAppNotification) {
-    this.logger.log(`Sending WhatsApp to ${notification.to}`);
-    return this.infobipProvider.sendMessage(
-      notification.to,
-      notification.message,
+    this.logger.warn(
+      `WhatsApp notification not sent: delivery is disabled; messageLength=${notification.message.length}`,
+    );
+    throw new ServiceUnavailableException(
+      'WhatsApp notifications are temporarily unavailable',
     );
   }
 

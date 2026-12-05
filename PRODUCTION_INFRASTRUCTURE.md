@@ -7,7 +7,7 @@ If I were technical lead for this startup, I would choose:
 - Backend hosting: Render
 - Database: MongoDB Atlas
 - Media storage: Cloudinary
-- Messaging: Infobip
+- SMS: Termii (email and WhatsApp notifications are currently disabled)
 - Payments: Paystack
 - Monitoring: Render logs + UptimeRobot + Sentry
 - Environment strategy: development + production initially; add staging only if release risk warrants it
@@ -26,7 +26,7 @@ Verified runtime dependencies:
 - JWT and Passport auth in [src/auth/auth.module.ts](src/auth/auth.module.ts)
 - Socket.IO order events in [src/orders/orders.gateway.ts](src/orders/orders.gateway.ts)
 - Cloudinary image uploads in [src/common/config/cloudinary.config.ts](src/common/config/cloudinary.config.ts) and [src/common/utils/cloudinary.util.ts](src/common/utils/cloudinary.util.ts)
-- Infobip OTP/SMS/email/WhatsApp in [src/auth/sms/infobip.provider.ts](src/auth/sms/infobip.provider.ts)
+- Termii OTP and transactional SMS in [src/auth/sms/termii.provider.ts](src/auth/sms/termii.provider.ts)
 - Paystack payment flow in [src/payments/payments.service.ts](src/payments/payments.service.ts)
 - Swagger and throttling in [src/main.ts](src/main.ts) and [src/app.module.ts](src/app.module.ts)
 
@@ -46,7 +46,7 @@ Important findings:
 - App host: Render production web service
 - Database: MongoDB Atlas dedicated cluster
 - File/media storage: Cloudinary
-- SMS/email: Infobip
+- SMS: Termii; email and WhatsApp notifications are disabled pending an alternate provider
 - Payments: Paystack
 - Monitoring: Render logs + UptimeRobot + Sentry
 - Deployment: GitHub Actions → Render
@@ -94,7 +94,7 @@ For a startup, this is usually not worth the small savings.
 | Render production service |                £20–£60 |
 | MongoDB Atlas             |                £45–£90 |
 | Cloudinary                |                 £5–£25 |
-| Infobip                   |                 £5–£30 |
+| Termii                    |            Usage-based |
 | UptimeRobot / monitoring  |                 £0–£15 |
 | Sentry                    |                 £0–£20 |
 | Extra backup/storage      |                 £5–£20 |
@@ -151,7 +151,7 @@ Minimum requirements:
   - MONGO_URI
   - JWT_SECRET
   - PAYSTACK_SECRET_KEY
-  - INFOBIP_API_KEY
+  - TERMII_API_KEY
   - CLOUDINARY_API_KEY
   - CLOUDINARY_API_SECRET
   - any delivery-partner credentials
@@ -248,7 +248,7 @@ Expected downtime should be minimal if done carefully, but a short maintenance w
 
 ## 12) Final recommendation in one sentence
 
-For this codebase, I would keep the NestJS API on Render, run MongoDB on Atlas, retain Cloudinary and Infobip, add basic production monitoring and backups, and budget roughly £120–£220/month for launch.
+For this codebase, I would keep the NestJS API on Render, run MongoDB on Atlas, retain Cloudinary and Termii SMS, add basic production monitoring and backups, and budget roughly £120–£220/month for launch.
 
 ---
 

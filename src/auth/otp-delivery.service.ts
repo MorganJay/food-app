@@ -5,7 +5,6 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InfobipProvider } from './sms/infobip.provider';
 import { SmsProvider } from './interfaces/sms-provider.interface';
 import { createSmsProvider } from './sms/sms-provider.factory';
 
@@ -19,7 +18,6 @@ export class OtpDeliveryService {
   private readonly logger = new Logger(OtpDeliveryService.name);
   private readonly channels: string[];
   private readonly deliveryMode: string;
-  private readonly infobipProvider: InfobipProvider;
   private readonly smsProvider: SmsProvider;
 
   constructor(@Inject(ConfigService) private configService: ConfigService) {
@@ -29,19 +27,19 @@ export class OtpDeliveryService {
       .trim()
       .toUpperCase();
 
-    this.channels = (
+    const configuredChannels = (
       this.configService.get<string>('OTP_CHANNELS') || 'SMS,EMAIL'
     )
       .split(',')
       .map((item) => item.trim().toUpperCase())
-      .filter((channel) => channel === 'SMS' || channel === 'EMAIL')
       .filter(Boolean);
 
-    this.infobipProvider = new InfobipProvider(this.configService);
-    this.smsProvider = createSmsProvider(
-      this.configService,
-      this.infobipProvider,
-    );
+    this.channels = configuredChannels.filter((channel) => channel === 'SMS');
+    if (configuredChannels.includes('EMAIL')) {
+      this.logger.warn('OTP email delivery is disabled');
+    }
+
+    this.smsProvider = createSmsProvider(this.configService);
   }
 
   async sendOtp(recipient: OtpRecipient, code: string) {
@@ -63,19 +61,6 @@ export class OtpDeliveryService {
           .catch((err) => {
             this.logger.error(`SMS failed: ${err.message}`);
             return { success: false, channel: 'sms', error: err.message };
-          }),
-      );
-    }
-
-    if (this.channels.includes('EMAIL') && recipient.email) {
-      this.logger.log(`Sending OTP via email to ${recipient.email}`);
-      senders.push(
-        this.infobipProvider
-          .sendEmailOtp(recipient.email, code)
-          .then((result) => ({ ...result, channel: 'email' }))
-          .catch((err) => {
-            this.logger.error(`Email failed: ${err.message}`);
-            return { success: false, channel: 'email', error: err.message };
           }),
       );
     }

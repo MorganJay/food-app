@@ -1,29 +1,32 @@
 import { ConfigService } from '@nestjs/config';
-import { InfobipProvider } from '../auth/sms/infobip.provider';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { TermiiSmsProvider } from '../auth/sms/termii.provider';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService SMS', () => {
   let service: NotificationsService;
-  let sendSms: jest.SpyInstance;
+  let termiiSendSms: jest.SpyInstance;
   let configService: ConfigService;
 
   beforeEach(() => {
     configService = {
       get: jest.fn((key: string) =>
-        key === 'SMS_PROVIDER' ? 'INFOBIP' : 'configured',
+        key === 'SMS_PROVIDER' ? 'TERMII' : 'configured',
       ),
     } as unknown as ConfigService;
     service = new NotificationsService(configService);
-    sendSms = jest.spyOn(InfobipProvider.prototype, 'sendSms');
+    termiiSendSms = jest.spyOn(TermiiSmsProvider.prototype, 'sendSms');
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('normalizes valid phone numbers before calling Infobip', async () => {
-    sendSms.mockResolvedValue({ success: true, messageId: 'message-1' });
+  it('normalizes valid phone numbers before calling Termii', async () => {
+    termiiSendSms.mockResolvedValue({
+      success: true,
+      messageId: 'message-1',
+    });
 
     await service.sendSms({
       to: ' +234 (801) 234-5678 ',
@@ -32,7 +35,7 @@ describe('NotificationsService SMS', () => {
       recipientId: 'consumer-1',
     });
 
-    expect(sendSms).toHaveBeenCalledWith(
+    expect(termiiSendSms).toHaveBeenCalledWith(
       '+2348012345678',
       'Order ORD-1 was accepted.',
     );
@@ -50,11 +53,11 @@ describe('NotificationsService SMS', () => {
       success: false,
       reason: 'Invalid phone number',
     });
-    expect(sendSms).not.toHaveBeenCalled();
+    expect(termiiSendSms).not.toHaveBeenCalled();
   });
 
-  it('reports Infobip failures to the caller for contextual handling', async () => {
-    sendSms.mockRejectedValue(new Error('Infobip unavailable'));
+  it('reports Termii failures to the caller for contextual handling', async () => {
+    termiiSendSms.mockRejectedValue(new Error('Termii unavailable'));
 
     await expect(
       service.sendSms({
@@ -63,13 +66,35 @@ describe('NotificationsService SMS', () => {
         eventType: 'OrderAcceptedEvent',
         recipientId: 'consumer-1',
       }),
-    ).rejects.toThrow('Infobip unavailable');
+    ).rejects.toThrow('Termii unavailable');
   });
 
-  it('routes transactional SMS to Termii when configured', async () => {
-    const termiiSendSms = jest
-      .spyOn(TermiiSmsProvider.prototype, 'sendSms')
-      .mockResolvedValue({ success: true, messageId: 'termii-1' });
+  it('never selects Infobip even if configured', () => {
+    expect(
+      () =>
+        new NotificationsService({
+          get: jest.fn((key: string) =>
+            key === 'SMS_PROVIDER' ? 'INFOBIP' : 'configured',
+          ),
+        } as unknown as ConfigService),
+    ).toThrow('Unsupported SMS_PROVIDER: INFOBIP');
+  });
+
+  it('rejects email and WhatsApp delivery while Infobip is disabled', async () => {
+    await expect(
+      service.sendEmail({
+        to: 'user@example.com',
+        subject: 'Test',
+        body: 'Test',
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(
+      service.sendWhatsApp({ to: '+2348012345678', message: 'Test' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('routes transactional SMS through Termii', async () => {
+    termiiSendSms.mockResolvedValue({ success: true, messageId: 'termii-1' });
     const termiiService = new NotificationsService({
       get: jest.fn((key: string) =>
         key === 'SMS_PROVIDER' ? 'TERMII' : 'configured',
@@ -85,6 +110,5 @@ describe('NotificationsService SMS', () => {
       '+2348012345678',
       'Order ORD-1 was accepted.',
     );
-    expect(sendSms).not.toHaveBeenCalled();
   });
 });

@@ -21,9 +21,7 @@ jobs:
       MONGO_URI: mongodb://127.0.0.1:27017/food-app-test
       JWT_SECRET: test-secret
       JWT_EXPIRES_IN: 7d
-      INFOBIP_API_KEY: test-key
-      INFOBIP_BASE_URL: https://api.infobip.com
-      INFOBIP_SMS_SENDER_ID: Chopbaze
+      SMS_PROVIDER: TERMII
       CLOUDINARY_CLOUD_NAME: demo
       CLOUDINARY_API_KEY: demo
       CLOUDINARY_API_SECRET: demo

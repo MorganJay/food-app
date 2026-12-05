@@ -60,11 +60,11 @@ $ yarn run test:cov
 
 ## OTP Delivery Configuration
 
-OTPs are sent only through SMS and email in delivery mode. Configure `OTP_CHANNELS` with `SMS`, `EMAIL`, or both; it defaults to `SMS,EMAIL`. OTP codes are returned by the API only in `RESPONSE` mode. OTP send, resend, and verification requests must include the account `role` so the requested app role can be checked before delivery and verification.
+OTPs are sent through Termii SMS in delivery mode. Configure `OTP_CHANNELS=SMS`; email OTP delivery is disabled. OTP codes are returned by the API only in `RESPONSE` mode. OTP send, resend, and verification requests must include the account `role` so the requested app role can be checked before delivery and verification.
 
-Set `OTP_DELIVERY_MODE=RESPONSE` to return the OTP in the response without contacting SMS/email providers. Any other mode uses the channels configured in `OTP_CHANNELS` and does not include the OTP in the API response.
+Set `OTP_DELIVERY_MODE=RESPONSE` to return the OTP in the response without contacting a delivery provider. Any other mode sends through Termii SMS and does not include the OTP in the API response.
 
-The Render service configuration uses Termii for OTP and transactional SMS. The application falls back to Infobip if `SMS_PROVIDER` is unset. Termii requires `TERMII_API_KEY`; its sender defaults to `OE Alert` and can be overridden with `TERMII_SENDER_ID`. The sender ID must be approved for the Termii account and destination route. OTP email and WhatsApp notifications continue to use Infobip.
+The application uses Termii for OTP and transactional SMS; `SMS_PROVIDER` must be `TERMII` (it defaults to `TERMII`). Termii requires `TERMII_API_KEY`; its sender defaults to `OE Alert` and can be overridden with `TERMII_SENDER_ID`. The sender ID must be approved for the Termii account and destination route. Infobip delivery is disabled: OTP email is ignored, and email/WhatsApp notification requests return an unavailable error until another provider is configured.
 
 Swagger is enabled by default in every environment. Set `SWAGGER_ENABLED=false` to disable it.
 
