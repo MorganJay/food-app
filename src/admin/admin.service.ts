@@ -132,7 +132,7 @@ export class AdminService {
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
     const totalRevenueResult = await this.orderModel.aggregate([
-      { $match: { isDeleted: false } },
+      { $match: { isDeleted: false, paymentStatus: 'paid' } },
       { $group: { _id: null, revenue: { $sum: '$total' } } },
     ]);
     return {

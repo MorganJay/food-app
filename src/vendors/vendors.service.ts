@@ -259,6 +259,7 @@ export class VendorsService {
         $match: {
           restaurantId: restaurant._id.toString(),
           status: OrderStatus.DELIVERED,
+          paymentStatus: 'paid',
           isDeleted: false,
         },
       },

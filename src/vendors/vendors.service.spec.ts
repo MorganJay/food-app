@@ -10,6 +10,7 @@ describe('VendorsService', () => {
   let service: VendorsService;
   let mockVendorModel: any;
   let mockOrderModel: any;
+  let mockRestaurantModel: any;
 
   const mockVendor = {
     _id: 'vendor123',
@@ -64,9 +65,10 @@ describe('VendorsService', () => {
       countDocuments: jest
         .fn()
         .mockReturnValue({ exec: jest.fn().mockResolvedValue(0) }),
+      aggregate: jest.fn().mockResolvedValue([]),
     };
 
-    const mockRestaurantModel = {
+    mockRestaurantModel = {
       find: jest.fn(),
       findOne: jest.fn(),
       create: jest.fn(),
@@ -105,6 +107,49 @@ describe('VendorsService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('only counts paid delivered orders in vendor earnings', async () => {
+    mockVendorModel.findOne.mockReturnValueOnce({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue({
+        _id: 'vendor123',
+        avgRating: 4.5,
+        reviewsCount: 8,
+      }),
+    });
+    mockRestaurantModel.findOne.mockReturnValueOnce({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue({ _id: 'restaurant123' }),
+    });
+    mockOrderModel.aggregate.mockResolvedValueOnce([
+      { totalOrders: 2, totalEarnings: 2500 },
+    ]);
+
+    await expect(service.getVendorMetrics('user123')).resolves.toMatchObject({
+      totalOrders: 2,
+      totalEarnings: 2500,
+    });
+
+    expect(mockOrderModel.aggregate).toHaveBeenCalledWith([
+      {
+        $match: {
+          restaurantId: 'restaurant123',
+          status: 'delivered',
+          paymentStatus: 'paid',
+          isDeleted: false,
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalOrders: { $sum: 1 },
+          totalEarnings: { $sum: '$subtotal' },
+        },
+      },
+    ]);
   });
 
   describe('listAll', () => {

@@ -22,8 +22,11 @@ describe('OrdersService', () => {
   const orderModelMock: any = jest
     .fn()
     .mockImplementation(() => ({ save: orderSave }));
+  orderModelMock.find = jest.fn();
   orderModelMock.findOne = jest.fn();
   orderModelMock.findOneAndUpdate = jest.fn();
+  orderModelMock.countDocuments = jest.fn();
+  orderModelMock.aggregate = jest.fn();
   const cartModel = {
     findOne: jest.fn(() => chainedExec()),
     findOneAndUpdate: jest.fn(() => chainedExec()),
@@ -68,8 +71,11 @@ describe('OrdersService', () => {
     orderSave.mockReset();
     orderModelMock.findOne.mockReset();
     orderModelMock.findOne.mockImplementation(() => chainedExec());
+    orderModelMock.find.mockReset();
     orderModelMock.findOneAndUpdate.mockReset();
     orderModelMock.findOneAndUpdate.mockImplementation(() => chainedExec());
+    orderModelMock.countDocuments.mockReset();
+    orderModelMock.aggregate.mockReset();
     cartModel.findOne.mockReset();
     cartModel.findOne.mockImplementation(() => chainedExec());
     cartModel.findOneAndUpdate.mockReset();
@@ -151,6 +157,53 @@ describe('OrdersService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('only returns paid orders in the vendor restaurant order list', async () => {
+    const query = {
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([]),
+    };
+    orderModelMock.find.mockReturnValueOnce(query);
+
+    await service.findByRestaurant('restaurant1', 10, 25);
+
+    expect(orderModelMock.find).toHaveBeenCalledWith({
+      restaurantId: 'restaurant1',
+      paymentStatus: 'paid',
+      isDeleted: false,
+    });
+    expect(query.skip).toHaveBeenCalledWith(10);
+    expect(query.limit).toHaveBeenCalledWith(25);
+  });
+
+  it('counts and groups only paid orders in vendor restaurant analytics', async () => {
+    orderModelMock.countDocuments.mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValue(2),
+    });
+    orderModelMock.aggregate.mockResolvedValueOnce([
+      { _id: OrderStatus.PREPARING, count: 2 },
+    ]);
+
+    await service.restaurantAnalytics('restaurant1');
+
+    expect(orderModelMock.countDocuments).toHaveBeenCalledWith({
+      restaurantId: 'restaurant1',
+      paymentStatus: 'paid',
+      isDeleted: false,
+    });
+    expect(orderModelMock.aggregate).toHaveBeenCalledWith([
+      {
+        $match: {
+          restaurantId: 'restaurant1',
+          paymentStatus: 'paid',
+          isDeleted: false,
+        },
+      },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]);
   });
 
   it('revalidates restaurant access immediately before saving a new order', async () => {

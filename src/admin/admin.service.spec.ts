@@ -1,6 +1,39 @@
 import { AdminService } from './admin.service';
 
 describe('AdminService user soft deletion', () => {
+  it('only includes paid orders in revenue analytics', async () => {
+    const byStatus = [{ _id: 'paid', count: 2 }];
+    const orderModel = {
+      countDocuments: jest.fn().mockResolvedValue(3),
+      aggregate: jest
+        .fn()
+        .mockResolvedValueOnce(byStatus)
+        .mockResolvedValueOnce([{ revenue: 2500 }]),
+    };
+    const service = new AdminService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      orderModel as any,
+    );
+
+    await expect(service.getOrderAnalytics()).resolves.toEqual({
+      totalOrders: 3,
+      revenue: 2500,
+      byStatus,
+    });
+
+    expect(orderModel.aggregate).toHaveBeenNthCalledWith(1, [
+      { $match: { isDeleted: false } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]);
+    expect(orderModel.aggregate).toHaveBeenNthCalledWith(2, [
+      { $match: { isDeleted: false, paymentStatus: 'paid' } },
+      { $group: { _id: null, revenue: { $sum: '$total' } } },
+    ]);
+  });
+
   it('returns paginated, non-deleted orders only for an existing consumer', async () => {
     const consumerQuery = {
       select: jest.fn().mockReturnThis(),

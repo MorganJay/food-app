@@ -583,7 +583,7 @@ export class OrdersService implements OnModuleInit {
     limit: number = 20,
   ) {
     const orders = await this.orderModel
-      .find({ restaurantId, isDeleted: false })
+      .find({ restaurantId, paymentStatus: 'paid', isDeleted: false })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -631,10 +631,11 @@ export class OrdersService implements OnModuleInit {
   async restaurantAnalytics(restaurantId: string) {
     const totalOrders = await this.orderModel.countDocuments({
       restaurantId,
+      paymentStatus: 'paid',
       isDeleted: false,
     });
     const byStatus = await this.orderModel.aggregate([
-      { $match: { restaurantId, isDeleted: false } },
+      { $match: { restaurantId, paymentStatus: 'paid', isDeleted: false } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
 
