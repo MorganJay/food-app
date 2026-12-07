@@ -128,6 +128,17 @@ export class RestaurantsService {
     }
 
     const restaurant = await this.restaurantModel.create(restaurantData);
+    await this.vendorModel
+      .updateOne(
+        { _id: vendor._id },
+        {
+          $set: {
+            address: address.trim(),
+            ...(geoLocation ? { location: geoLocation } : {}),
+          },
+        },
+      )
+      .exec();
     return this.mapRestaurantResponse(restaurant);
   }
 

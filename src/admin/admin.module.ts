@@ -7,6 +7,11 @@ import { Vendor, VendorSchema } from '../schemas/Vendor.schema';
 import { Payment, PaymentSchema } from '../schemas/Payment.schema';
 import { Rider, RiderSchema } from '../schemas/Rider.schema';
 import { Order, OrderSchema } from '../schemas/Order.schema';
+import {
+  VendorBankAccount,
+  VendorBankAccountSchema,
+} from '../schemas/VendorBankAccount.schema';
+import { Restaurant, RestaurantSchema } from '../schemas/Restaurant.schema';
 
 @Module({
   imports: [
@@ -16,6 +21,8 @@ import { Order, OrderSchema } from '../schemas/Order.schema';
       { name: Payment.name, schema: PaymentSchema },
       { name: Rider.name, schema: RiderSchema },
       { name: Order.name, schema: OrderSchema },
+      { name: VendorBankAccount.name, schema: VendorBankAccountSchema },
+      { name: Restaurant.name, schema: RestaurantSchema },
     ]),
   ],
   providers: [AdminService],

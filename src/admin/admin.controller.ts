@@ -101,7 +101,11 @@ export class AdminController {
   }
 
   @Get('vendors/pending')
-  @ApiOperation({ summary: 'Get pending vendor approvals' })
+  @ApiOperation({
+    summary: 'Get pending vendor approvals',
+    description:
+      'Includes vendor identity documents and full payout account numbers for administrators. currentEarnings is null because the application does not track remittances or a reliable available balance yet.',
+  })
   @ApiQuery({ name: 'skip', required: false, example: 0 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
   async getPendingVendors(

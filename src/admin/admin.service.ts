@@ -6,6 +6,11 @@ import { Vendor, VendorDocument } from '../schemas/Vendor.schema';
 import { Payment, PaymentDocument } from '../schemas/Payment.schema';
 import { Rider, RiderDocument } from '../schemas/Rider.schema';
 import { Order, OrderDocument } from '../schemas/Order.schema';
+import {
+  VendorBankAccount,
+  VendorBankAccountDocument,
+} from '../schemas/VendorBankAccount.schema';
+import { Restaurant, RestaurantDocument } from '../schemas/Restaurant.schema';
 
 @Injectable()
 export class AdminService {
@@ -15,6 +20,10 @@ export class AdminService {
     @InjectModel(Payment.name) private paymentModel: Model<PaymentDocument>,
     @InjectModel(Rider.name) private riderModel: Model<RiderDocument>,
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
+    @InjectModel(VendorBankAccount.name)
+    private vendorBankAccountModel: Model<VendorBankAccountDocument>,
+    @InjectModel(Restaurant.name)
+    private restaurantModel: Model<RestaurantDocument>,
   ) {}
 
   async getAllUsers(skip: number = 0, limit: number = 20) {
@@ -79,18 +88,101 @@ export class AdminService {
   }
 
   async getPendingVendors(skip: number = 0, limit: number = 20) {
-    return this.vendorModel
-      .find({ isVerified: false })
+    const vendors = await this.vendorModel
+      .find({ isVerified: false, isDeleted: { $ne: true } })
       .skip(skip)
       .limit(limit)
       .lean()
       .exec();
+
+    return this.enrichVendorResponses(vendors);
   }
 
   async verifyVendor(vendorId: string) {
-    return this.vendorModel
+    const vendor = await this.vendorModel
       .findByIdAndUpdate(vendorId, { isVerified: true }, { new: true })
+      .lean()
       .exec();
+
+    if (!vendor) return null;
+    return (await this.enrichVendorResponses([vendor]))[0];
+  }
+
+  private async enrichVendorResponses(vendors: any[]) {
+    if (vendors.length === 0) return [];
+
+    const vendorIds = vendors.map((vendor) => vendor._id.toString());
+    const [bankAccounts, restaurants] = await Promise.all([
+      this.vendorBankAccountModel
+        .find({
+          vendorId: { $in: vendorIds },
+          isDeleted: { $ne: true },
+        })
+        .sort({ isDefault: -1, createdAt: -1 })
+        .lean()
+        .exec(),
+      this.restaurantModel
+        .find({
+          vendorId: { $in: vendorIds },
+          isDeleted: { $ne: true },
+        })
+        .sort({ updatedAt: -1 })
+        .select('vendorId address location')
+        .lean()
+        .exec(),
+    ]);
+
+    const restaurantByVendorId = new Map<string, any>();
+    for (const restaurant of restaurants) {
+      const id = restaurant.vendorId?.toString();
+      if (id && !restaurantByVendorId.has(id)) {
+        restaurantByVendorId.set(id, restaurant);
+      }
+    }
+
+    const bankAccountsByVendorId = new Map<string, any[]>();
+    for (const account of bankAccounts) {
+      const id = account.vendorId?.toString();
+      if (!id) continue;
+      const accounts = bankAccountsByVendorId.get(id) || [];
+      accounts.push(account);
+      bankAccountsByVendorId.set(id, accounts);
+    }
+
+    return vendors.map((vendor) => {
+      const id = vendor._id.toString();
+      const restaurant = restaurantByVendorId.get(id);
+      const {
+        isDeleted,
+        deletedAt,
+        deletedBy,
+        __v,
+        ...vendorResponse
+      } = vendor;
+
+      return {
+        ...vendorResponse,
+        address: vendor.address ?? restaurant?.address,
+        location:
+          (vendor.location?.coordinates?.length >= 2
+            ? vendor.location
+            : restaurant?.location) ?? null,
+        totalEarnings: vendor.totalEarnings ?? 0,
+        currentEarnings: null,
+        bankAccounts: (bankAccountsByVendorId.get(id) || []).map(
+          (account) => {
+            const {
+              isDeleted: accountIsDeleted,
+              deletedAt: accountDeletedAt,
+              deletedBy: accountDeletedBy,
+              __v: accountVersion,
+              ...accountResponse
+            } = account;
+            return accountResponse;
+          },
+        ),
+      };
+    });
   }
 
   async getOnlineRiders() {

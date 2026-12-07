@@ -16,6 +16,8 @@ describe('AdminService user soft deletion', () => {
       {} as any,
       {} as any,
       orderModel as any,
+      {} as any,
+      {} as any,
     );
 
     await expect(service.getOrderAnalytics()).resolves.toEqual({
@@ -56,6 +58,8 @@ describe('AdminService user soft deletion', () => {
       {} as any,
       {} as any,
       orderModel as any,
+      {} as any,
+      {} as any,
     );
 
     await expect(
@@ -96,6 +100,8 @@ describe('AdminService user soft deletion', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
+      {} as any,
     );
 
     await expect(service.deleteUser('user-1')).resolves.toBe(user);
@@ -124,6 +130,8 @@ describe('AdminService user soft deletion', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
+      {} as any,
     );
 
     await expect(service.deleteUser('missing-user')).rejects.toThrow(
@@ -146,10 +154,111 @@ describe('AdminService user soft deletion', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
+      {} as any,
     );
 
     await service.getAllUsers();
 
     expect(userModel.find).toHaveBeenCalledWith({ isDeleted: { $ne: true } });
+  });
+
+  it('returns flat vendor details, location, and all active bank accounts', async () => {
+    const vendor = {
+      _id: 'vendor-1',
+      isVerified: false,
+      address: null,
+      location: null,
+      totalEarnings: 12500,
+      nin: '12345678901',
+      ninDocument: { secure_url: 'nin-document-url' },
+      selfie: { secure_url: 'selfie-url' },
+      isNinVerified: false,
+      isDeleted: false,
+      __v: 3,
+    };
+    const vendorQuery = {
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest
+        .fn()
+        .mockResolvedValue([vendor, { ...vendor, _id: 'vendor-2' }]),
+    };
+    const account = {
+      _id: 'account-1',
+      vendorId: 'vendor-1',
+      accountName: 'Vendor Name',
+      accountNumber: '0123456789',
+      bankName: 'Test Bank',
+      bankCode: '058',
+      isDefault: true,
+      isDeleted: false,
+      __v: 0,
+    };
+    const accountQuery = {
+      sort: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([account]),
+    };
+    const restaurantQuery = {
+      sort: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([
+        {
+          vendorId: 'vendor-1',
+          address: 'Ikeja, Lagos',
+          location: { type: 'Point', coordinates: [3.4, 6.5] },
+        },
+      ]),
+    };
+    const vendorModel = { find: jest.fn().mockReturnValue(vendorQuery) };
+    const accountModel = { find: jest.fn().mockReturnValue(accountQuery) };
+    const restaurantModel = {
+      find: jest.fn().mockReturnValue(restaurantQuery),
+    };
+    const service = new AdminService(
+      {} as any,
+      vendorModel as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      accountModel as any,
+      restaurantModel as any,
+    );
+
+    const results = await service.getPendingVendors();
+    const [result, vendorWithoutAccounts] = results;
+
+    expect(result).toMatchObject({
+      _id: 'vendor-1',
+      address: 'Ikeja, Lagos',
+      location: { type: 'Point', coordinates: [3.4, 6.5] },
+      totalEarnings: 12500,
+      currentEarnings: null,
+      nin: '12345678901',
+      ninDocument: { secure_url: 'nin-document-url' },
+      selfie: { secure_url: 'selfie-url' },
+      bankAccounts: [
+        {
+          _id: 'account-1',
+          accountNumber: '0123456789',
+          accountName: 'Vendor Name',
+          bankName: 'Test Bank',
+          bankCode: '058',
+          isDefault: true,
+        },
+      ],
+    });
+    expect(result).not.toHaveProperty('isDeleted');
+    expect(result).not.toHaveProperty('__v');
+    expect(result.bankAccounts[0]).not.toHaveProperty('isDeleted');
+    expect(result.bankAccounts[0]).not.toHaveProperty('__v');
+    expect(vendorWithoutAccounts.bankAccounts).toEqual([]);
+    expect(accountModel.find).toHaveBeenCalledWith({
+      vendorId: { $in: ['vendor-1', 'vendor-2'] },
+      isDeleted: { $ne: true },
+    });
   });
 });

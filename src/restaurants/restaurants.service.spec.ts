@@ -16,7 +16,7 @@ import { ConsumerRestaurantEligibilityService } from './consumer-restaurant-elig
 describe('RestaurantsService', () => {
   let service: RestaurantsService;
   let restaurantModel: { create: jest.Mock; find: jest.Mock };
-  let vendorModel: { findOne: jest.Mock };
+  let vendorModel: { findOne: jest.Mock; updateOne: jest.Mock };
   let consumerEligibility: {
     findConsumerVisibleRestaurants: jest.Mock;
     assertConsumerVisible: jest.Mock;
@@ -31,6 +31,9 @@ describe('RestaurantsService', () => {
 
     vendorModel = {
       findOne: jest.fn(),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ acknowledged: true }),
+      }),
     };
     consumerEligibility = {
       findConsumerVisibleRestaurants: jest.fn(),
@@ -127,6 +130,15 @@ describe('RestaurantsService', () => {
           public_id: 'https://example.com/banner.jpg',
         },
       }),
+    );
+    expect(vendorModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'vendor-1' },
+      {
+        $set: {
+          address: 'Lagos',
+          location: { type: 'Point', coordinates: [3.4, 6.5] },
+        },
+      },
     );
   });
 
