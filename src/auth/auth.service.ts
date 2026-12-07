@@ -128,11 +128,8 @@ export class AuthService {
     }
 
     if (dto.role === UserRole.VENDOR) {
-      const shortPhone = dto.phoneNumber.slice(-4);
-      const uniquePlaceholderName = `${dto.username}'s Kitchen (${shortPhone})`;
-
       await this.vendorsService.createVendor(newUser.id, {
-        businessName: uniquePlaceholderName,
+        businessName: `${dto.username}'s Kitchen`,
         description: 'Welcome to my store!',
         location: undefined,
       });

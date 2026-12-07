@@ -106,9 +106,13 @@ export class AdminService {
     skip: number = 0,
     limit: number = 20,
     sortBy: string = 'avgRating',
+    isVerified?: boolean,
   ) {
     const vendors = await this.vendorModel
-      .find({ isDeleted: { $ne: true } })
+      .find({
+        isDeleted: { $ne: true },
+        ...(isVerified !== undefined ? { isVerified } : {}),
+      })
       .sort({ [sortBy]: -1 })
       .skip(skip)
       .limit(limit)
@@ -185,6 +189,12 @@ export class AdminService {
     return vendors.map((vendor) => {
       const id = vendor._id.toString();
       const restaurant = restaurantByVendorId.get(id);
+      const location =
+        vendor.location?.coordinates?.length >= 2
+          ? vendor.location
+          : restaurant?.location?.coordinates?.length >= 2
+            ? restaurant.location
+            : null;
       const {
         isDeleted,
         deletedAt,
@@ -195,11 +205,8 @@ export class AdminService {
 
       return {
         ...vendorResponse,
-        address: vendor.address ?? restaurant?.address,
-        location:
-          (vendor.location?.coordinates?.length >= 2
-            ? vendor.location
-            : restaurant?.location) ?? null,
+        address: vendor.address?.trim() || restaurant?.address?.trim() || null,
+        location,
         totalEarnings: vendor.totalEarnings ?? 0,
         currentEarnings: null,
         bankAccounts: (bankAccountsByVendorId.get(id) || []).map(

@@ -54,23 +54,57 @@ describe('VendorsController.findById', () => {
 
   it('returns all vendor details to administrators on the list endpoint', async () => {
     await expect(
-      controller.listAll('5', '10', 'avgRating', {
-        user: { role: UserRole.ADMIN },
-      }),
+      controller.listAll(
+        '5',
+        '10',
+        'avgRating',
+        {
+          user: { role: UserRole.ADMIN },
+        },
+        'pending',
+      ),
     ).resolves.toEqual([{ _id: vendorId, nin: 'full' }]);
 
-    expect(adminService.getAllVendors).toHaveBeenCalledWith(5, 10, 'avgRating');
+    expect(adminService.getAllVendors).toHaveBeenCalledWith(
+      5,
+      10,
+      'avgRating',
+      false,
+    );
     expect(vendorsService.listAll).not.toHaveBeenCalled();
   });
 
   it('keeps the customer list filtered and limited', async () => {
     await expect(
-      controller.listAll('0', '20', 'avgRating', {
-        user: { role: UserRole.CONSUMER },
-      }),
+      controller.listAll(
+        '0',
+        '20',
+        'avgRating',
+        {
+          user: { role: UserRole.CONSUMER },
+        },
+        'verified',
+      ),
     ).resolves.toEqual([{ id: vendorId }]);
 
-    expect(vendorsService.listAll).toHaveBeenCalledWith(0, 20, 'avgRating');
+    expect(vendorsService.listAll).toHaveBeenCalledWith(
+      0,
+      20,
+      'avgRating',
+      true,
+    );
     expect(adminService.getAllVendors).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported vendor status filters', async () => {
+    await expect(
+      controller.listAll(
+        '0',
+        '20',
+        'avgRating',
+        { user: { role: UserRole.ADMIN } },
+        'disabled',
+      ),
+    ).rejects.toThrow('status must be either pending or verified');
   });
 });

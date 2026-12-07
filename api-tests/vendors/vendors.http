@@ -18,12 +18,23 @@ Authorization: Bearer {{adminToken}}
 
 ###
 
-# Get Vendor by ID (public)
+# Filter the admin vendor list by verification status: pending or verified
+GET {{baseUrl}}/vendors?status=pending&skip=0&limit=10
+Authorization: Bearer {{adminToken}}
+
+###
+
+GET {{baseUrl}}/vendors?status=verified&skip=0&limit=10
+Authorization: Bearer {{adminToken}}
+
+###
+
+# GET /api/v1/vendors/:vendorId (public)
 GET {{baseUrl}}/vendors/{{vendorId}}
 
 ###
 
-# Get Vendor by ID (admin details)
+# GET /api/v1/vendors/:vendorId (admin details)
 GET {{baseUrl}}/vendors/{{vendorId}}
 Authorization: Bearer {{adminToken}}
 

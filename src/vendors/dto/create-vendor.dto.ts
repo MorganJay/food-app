@@ -108,8 +108,9 @@ export class VendorResponseDto {
 
   @ApiProperty({
     type: LocationDto,
+    nullable: true,
   })
-  location: LocationDto;
+  location: LocationDto | null;
 
   @ApiProperty()
   createdAt: Date;

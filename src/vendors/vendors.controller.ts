@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -79,18 +80,29 @@ export class VendorsController {
   @ApiQuery({ name: 'skip', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['pending', 'verified'],
+    description:
+      'Filter by verification status. Administrators can see matching pending and verified vendors; public results remain consumer-visible only.',
+  })
   @ApiResponse({ status: 200, description: 'Vendors list' })
   async listAll(
     @Query('skip') skip: string = '0',
     @Query('limit') limit: string = '20',
     @Query('sortBy') sortBy: string = 'avgRating',
     @Req() req,
+    @Query('status') status?: string,
   ) {
+    const isVerified = this.parseVendorStatus(status);
+
     if (req.user?.role === UserRole.ADMIN) {
       return this.adminService.getAllVendors(
         parseInt(skip, 10),
         parseInt(limit, 10),
         sortBy,
+        isVerified,
       );
     }
 
@@ -98,6 +110,7 @@ export class VendorsController {
       parseInt(skip, 10),
       parseInt(limit, 10),
       sortBy,
+      isVerified,
     );
   }
 
@@ -159,5 +172,20 @@ export class VendorsController {
   @ApiResponse({ status: 200, description: 'NIN verified successfully' })
   async verifyNin(@Body() dto: VerifyNinDto) {
     return this.vendorsService.verifyNin(dto.vendorId);
+  }
+
+  private parseVendorStatus(status?: string): boolean | undefined {
+    if (status === undefined) return undefined;
+
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return false;
+      case 'verified':
+        return true;
+      default:
+        throw new BadRequestException(
+          'status must be either pending or verified',
+        );
+    }
   }
 }

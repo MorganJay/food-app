@@ -35,13 +35,17 @@ export class VendorsService {
     skip: number = 0,
     limit: number = 20,
     sortBy: string = 'avgRating',
+    isVerified?: boolean,
   ) {
     const vendorIds =
       await this.consumerEligibility.getConsumerVisibleVendorIds();
     if (vendorIds.length === 0) return [];
 
     const vendors = await this.vendorModel
-      .find({ _id: { $in: vendorIds } })
+      .find({
+        _id: { $in: vendorIds },
+        ...(isVerified !== undefined ? { isVerified } : {}),
+      })
       .select(
         '_id businessName description image.secure_url location address workingDays avgRating reviewsCount orderType isVerified createdAt updatedAt',
       )
@@ -323,21 +327,33 @@ export class VendorsService {
       return null;
     }
 
-    const location =
+    const geoLocation =
       vendor.location?.coordinates?.length >= 2
         ? vendor.location
         : restaurant?.location;
+    const coordinates = geoLocation?.coordinates;
+    const address =
+      vendor.address?.trim() || restaurant?.address?.trim() || undefined;
+    const hasCoordinates =
+      Array.isArray(coordinates) && coordinates.length >= 2;
 
     return {
       id: vendor._id?.toString(),
       businessName: vendor.businessName,
       description: vendor.description,
       isVerified: vendor.isVerified,
-      location: {
-        address: vendor.address ?? restaurant?.address,
-        latitude: location?.coordinates?.[1],
-        longitude: location?.coordinates?.[0],
-      },
+      location:
+        address || hasCoordinates
+          ? {
+              ...(address ? { address } : {}),
+              ...(hasCoordinates
+                ? {
+                    latitude: coordinates[1],
+                    longitude: coordinates[0],
+                  }
+                : {}),
+            }
+          : null,
       image: vendor.image?.secure_url,
       workingDays: vendor.workingDays,
       orderType: vendor.orderType,

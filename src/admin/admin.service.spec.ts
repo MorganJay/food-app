@@ -308,10 +308,11 @@ describe('AdminService user soft deletion', () => {
       restaurantModel as any,
     );
 
-    const [result] = await service.getAllVendors(0, 10);
+    const [result] = await service.getAllVendors(0, 10, 'avgRating', false);
 
     expect(vendorModel.find).toHaveBeenCalledWith({
       isDeleted: { $ne: true },
+      isVerified: false,
     });
     expect(result).toMatchObject({
       isVerified: false,
@@ -321,7 +322,12 @@ describe('AdminService user soft deletion', () => {
   });
 
   it('returns enriched details for an admin vendor-by-ID lookup', async () => {
-    const vendor = { _id: '507f1f77bcf86cd799439011', isDeleted: false };
+    const vendor = {
+      _id: '507f1f77bcf86cd799439011',
+      isDeleted: false,
+      location: null,
+      address: null,
+    };
     const vendorModel = {
       findById: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnThis(),
@@ -340,7 +346,13 @@ describe('AdminService user soft deletion', () => {
         sort: jest.fn().mockReturnThis(),
         select: jest.fn().mockReturnThis(),
         lean: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([]),
+        exec: jest.fn().mockResolvedValue([
+          {
+            vendorId: '507f1f77bcf86cd799439011',
+            address: 'Ikeja, Lagos',
+            location: { type: 'Point', coordinates: [3.4, 6.5] },
+          },
+        ]),
       }),
     };
     const service = new AdminService(
@@ -359,6 +371,8 @@ describe('AdminService user soft deletion', () => {
       _id: '507f1f77bcf86cd799439011',
       currentEarnings: null,
       bankAccounts: [],
+      address: 'Ikeja, Lagos',
+      location: { type: 'Point', coordinates: [3.4, 6.5] },
     });
   });
 });

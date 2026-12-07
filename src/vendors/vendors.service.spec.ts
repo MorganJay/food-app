@@ -166,6 +166,15 @@ describe('VendorsService', () => {
       });
     });
 
+    it('filters vendors by verification status without bypassing consumer visibility', async () => {
+      await service.listAll(0, 10, 'avgRating', false);
+
+      expect(mockVendorModel.find).toHaveBeenCalledWith({
+        _id: { $in: ['vendor123'] },
+        isVerified: false,
+      });
+    });
+
     it('uses the linked restaurant location when the vendor has no location', async () => {
       const vendor = {
         ...mockVendor,
@@ -254,6 +263,22 @@ describe('VendorsService', () => {
         latitude: 6.5065,
         longitude: 3.3381,
       });
+    });
+
+    it('returns an explicit null location when no vendor or restaurant location exists', async () => {
+      const vendor = {
+        ...mockVendor,
+        _id: '507f1f77bcf86cd799439011',
+        address: null,
+        location: null,
+      };
+      mockConsumerEligibility.assertConsumerVisibleVendor.mockResolvedValueOnce(
+        vendor,
+      );
+
+      const result = await service.findById(vendor._id);
+
+      expect(result).toHaveProperty('location', null);
     });
   });
 
