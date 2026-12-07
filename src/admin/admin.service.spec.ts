@@ -261,4 +261,46 @@ describe('AdminService user soft deletion', () => {
       isDeleted: { $ne: true },
     });
   });
+
+  it('returns enriched details for an admin vendor-by-ID lookup', async () => {
+    const vendor = { _id: '507f1f77bcf86cd799439011', isDeleted: false };
+    const vendorModel = {
+      findById: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(vendor),
+      }),
+    };
+    const accountModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      }),
+    };
+    const restaurantModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      }),
+    };
+    const service = new AdminService(
+      {} as any,
+      vendorModel as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      accountModel as any,
+      restaurantModel as any,
+    );
+
+    await expect(
+      service.getVendorById('507f1f77bcf86cd799439011'),
+    ).resolves.toMatchObject({
+      _id: '507f1f77bcf86cd799439011',
+      currentEarnings: null,
+      bankAccounts: [],
+    });
+  });
 });

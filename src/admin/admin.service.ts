@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { User, UserDocument, UserRole } from '../schemas/User.schema';
@@ -96,6 +100,19 @@ export class AdminService {
       .exec();
 
     return this.enrichVendorResponses(vendors);
+  }
+
+  async getVendorById(vendorId: string) {
+    if (!Types.ObjectId.isValid(vendorId)) {
+      throw new BadRequestException(`Invalid vendor ID: ${vendorId}`);
+    }
+
+    const vendor = await this.vendorModel.findById(vendorId).lean().exec();
+    if (!vendor || vendor.isDeleted) {
+      throw new NotFoundException('Vendor not found');
+    }
+
+    return (await this.enrichVendorResponses([vendor]))[0];
   }
 
   async verifyVendor(vendorId: string) {

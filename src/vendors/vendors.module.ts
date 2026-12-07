@@ -14,6 +14,7 @@ import { Order, OrderSchema } from 'src/schemas/Order.schema';
 import { Restaurant, RestaurantSchema } from 'src/schemas/Restaurant.schema';
 import { OrdersModule } from 'src/orders/orders.module';
 import { ConsumerRestaurantEligibilityModule } from '../restaurants/consumer-restaurant-eligibility.module';
+import { AdminModule } from '../admin/admin.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { ConsumerRestaurantEligibilityModule } from '../restaurants/consumer-res
     ]),
     OrdersModule,
     ConsumerRestaurantEligibilityModule,
+    AdminModule,
   ],
   providers: [VendorsService, VendorBankAccountService],
   controllers: [VendorsController, VendorBankAccountController],

@@ -17,7 +17,10 @@ import {
   ApiQuery,
   ApiBody,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/strategies/jwt.strategy';
+import {
+  JwtAuthGuard,
+  OptionalJwtAuthGuard,
+} from '../auth/strategies/jwt.strategy';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { UserRole } from '../schemas/User.schema';
@@ -28,6 +31,7 @@ import {
   VerifyNinDto,
 } from './dto/nin-verification-vendor.dto';
 import { OrdersService } from '../orders/orders.service';
+import { AdminService } from '../admin/admin.service';
 
 @ApiTags('Vendors')
 @Controller('vendors')
@@ -35,6 +39,7 @@ export class VendorsController {
   constructor(
     private readonly vendorsService: VendorsService,
     private readonly ordersService: OrdersService,
+    private readonly adminService: AdminService,
   ) {}
 
   @Post('orders/:id/preparing')
@@ -92,9 +97,18 @@ export class VendorsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get vendor by ID' })
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: 'Get vendor by ID',
+    description:
+      'Public vendor details are returned to customers and unauthenticated callers. Administrators receive full vendor management and payout details.',
+  })
   @ApiResponse({ status: 200, description: 'Vendor details' })
-  async findById(@Param('id') id: string) {
+  async findById(@Param('id') id: string, @Req() req) {
+    if (req.user?.role === UserRole.ADMIN) {
+      return this.adminService.getVendorById(id);
+    }
     return this.vendorsService.findById(id);
   }
 
