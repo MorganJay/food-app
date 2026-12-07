@@ -14,7 +14,7 @@ import {
   UpdateVendorBankAccountDto,
   VendorBankAccountResponseDto,
 } from './dto/create-vendor-bank-account.dto';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Vendor, VendorDocument } from 'src/schemas/Vendor.schema';
 
 @Injectable()
@@ -93,6 +93,36 @@ export class VendorBankAccountService {
       .exec();
 
     return accounts.map((account) => this.mapAccountResponse(account));
+  }
+
+  async findAllByVendorIdForAdmin(
+    vendorId: string,
+  ): Promise<VendorBankAccountResponseDto[]> {
+    if (!Types.ObjectId.isValid(vendorId)) {
+      throw new BadRequestException(`Invalid vendor ID: ${vendorId}`);
+    }
+
+    const vendor = await this.vendorModel
+      .findById(vendorId)
+      .select('_id isDeleted')
+      .lean()
+      .exec();
+    if (!vendor || vendor.isDeleted) {
+      throw new NotFoundException('Vendor not found');
+    }
+
+    const accounts = await this.accountModel
+      .find({
+        vendorId,
+        isDeleted: { $ne: true },
+      })
+      .sort({
+        isDefault: -1,
+        createdAt: -1,
+      })
+      .exec();
+
+    return accounts.map((account) => this.mapAccountResponse(account, true));
   }
 
   async findOne(
@@ -191,12 +221,15 @@ export class VendorBankAccountService {
 
   private mapAccountResponse(
     account: VendorBankAccountDocument,
+    revealAccountNumber = false,
   ): VendorBankAccountResponseDto {
     return {
       id: account._id.toString(),
       vendorId: account.vendorId.toString(),
       accountName: account.accountName,
-      accountNumber: `${'*'.repeat(Math.max(0, account.accountNumber.length - 4))}${account.accountNumber.slice(-4)}`,
+      accountNumber: revealAccountNumber
+        ? account.accountNumber
+        : `${'*'.repeat(Math.max(0, account.accountNumber.length - 4))}${account.accountNumber.slice(-4)}`,
       bankName: account.bankName,
       bankCode: account.bankCode || '',
       isDefault: account.isDefault,

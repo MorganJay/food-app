@@ -54,4 +54,39 @@ describe('VendorBankAccountService', () => {
 
     expect(account.accountNumber).toBe('******6789');
   });
+
+  it('returns all non-deleted accounts with full numbers for an admin vendor lookup', async () => {
+    const vendorId = '507f1f77bcf86cd799439011';
+    const account = {
+      _id: { toString: () => 'account-1' },
+      vendorId: { toString: () => vendorId },
+      accountName: 'Test Vendor',
+      accountNumber: '0123456789',
+      bankName: 'Test Bank',
+      bankCode: '058',
+      isDefault: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const accountQuery = {
+      sort: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([account]),
+    };
+    mockAccountModel.find = jest.fn().mockReturnValue(accountQuery);
+    mockVendorModel.findById = jest.fn().mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue({ _id: vendorId, isDeleted: false }),
+    });
+
+    const result = await service.findAllByVendorIdForAdmin(vendorId);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].accountNumber).toBe('0123456789');
+    expect(result[0].vendorId).toBe(vendorId);
+    expect(mockAccountModel.find).toHaveBeenCalledWith({
+      vendorId,
+      isDeleted: { $ne: true },
+    });
+  });
 });

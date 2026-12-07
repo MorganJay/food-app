@@ -65,6 +65,23 @@ export class VendorBankAccountController {
     return this.accountService.findAll(req.user.sub);
   }
 
+  @Get('vendor/:vendorId')
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: 'Get all bank accounts for a vendor (admin only)',
+    description:
+      'Returns all non-deleted accounts, including full account numbers. Requires an administrator bearer token.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Vendor bank accounts retrieved successfully.',
+    type: [VendorBankAccountResponseDto],
+  })
+  async findAllForAdmin(@Param('vendorId') vendorId: string) {
+    return this.accountService.findAllByVendorIdForAdmin(vendorId);
+  }
+
   @Get(':accountId')
   @Roles(UserRole.VENDOR)
   @ApiBearerAuth('jwt')
