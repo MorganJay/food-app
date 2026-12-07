@@ -175,6 +175,41 @@ describe('VendorsService', () => {
       });
     });
 
+    it('includes vendors with nearby linked restaurant locations', async () => {
+      mockVendorModel.find.mockReturnValueOnce({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      });
+      mockRestaurantModel.find.mockReturnValueOnce({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([{ vendorId: 'vendor123' }]),
+      });
+
+      const result = await service.listAll(0, 10, 'avgRating', true, {
+        latitude: 6.5,
+        longitude: 3.4,
+        radius: 5000,
+      });
+
+      expect(mockVendorModel.find).toHaveBeenNthCalledWith(1, {
+        isVerified: true,
+        location: {
+          $near: {
+            $geometry: { type: 'Point', coordinates: [3.4, 6.5] },
+            $maxDistance: 5000,
+          },
+        },
+        _id: { $in: ['vendor123'] },
+      });
+      expect(mockVendorModel.find).toHaveBeenNthCalledWith(2, {
+        _id: { $in: ['vendor123'] },
+        isVerified: true,
+      });
+      expect(result).toHaveLength(1);
+    });
+
     it('uses the linked restaurant location when the vendor has no location', async () => {
       const vendor = {
         ...mockVendor,

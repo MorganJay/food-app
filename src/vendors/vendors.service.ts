@@ -18,6 +18,10 @@ import { NinVerificationDto } from './dto/nin-verification-vendor.dto';
 import { Order, OrderDocument, OrderStatus } from 'src/schemas/Order.schema';
 import { Restaurant, RestaurantDocument } from 'src/schemas/Restaurant.schema';
 import { ConsumerRestaurantEligibilityService } from '../restaurants/consumer-restaurant-eligibility.service';
+import {
+  findVendorIdsByLocation,
+  VendorLocationFilter,
+} from './vendor-location-query';
 
 @Injectable()
 export class VendorsService {
@@ -36,14 +40,26 @@ export class VendorsService {
     limit: number = 20,
     sortBy: string = 'avgRating',
     isVerified?: boolean,
+    locationFilter?: VendorLocationFilter,
   ) {
     const vendorIds =
       await this.consumerEligibility.getConsumerVisibleVendorIds();
     if (vendorIds.length === 0) return [];
 
+    const filteredVendorIds = locationFilter
+      ? await findVendorIdsByLocation(
+          this.vendorModel,
+          this.restaurantModel,
+          locationFilter,
+          isVerified !== undefined ? { isVerified } : {},
+          vendorIds,
+        )
+      : vendorIds;
+    if (filteredVendorIds.length === 0) return [];
+
     const vendors = await this.vendorModel
       .find({
-        _id: { $in: vendorIds },
+        _id: { $in: filteredVendorIds },
         ...(isVerified !== undefined ? { isVerified } : {}),
       })
       .select(

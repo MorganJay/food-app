@@ -33,6 +33,7 @@ import {
 } from './dto/nin-verification-vendor.dto';
 import { OrdersService } from '../orders/orders.service';
 import { AdminService } from '../admin/admin.service';
+import { VendorLocationFilter } from './vendor-location-query';
 
 @ApiTags('Vendors')
 @Controller('vendors')
@@ -87,6 +88,25 @@ export class VendorsController {
     description:
       'Filter by verification status. Administrators can see matching pending and verified vendors; public results remain consumer-visible only.',
   })
+  @ApiQuery({
+    name: 'lat',
+    required: false,
+    type: Number,
+    description: 'Latitude of the search center; required with lng',
+  })
+  @ApiQuery({
+    name: 'lng',
+    required: false,
+    type: Number,
+    description: 'Longitude of the search center; required with lat',
+  })
+  @ApiQuery({
+    name: 'radius',
+    required: false,
+    type: Number,
+    description:
+      'Search radius in meters; defaults to 5000 when lat/lng are set',
+  })
   @ApiResponse({ status: 200, description: 'Vendors list' })
   async listAll(
     @Query('skip') skip: string = '0',
@@ -94,8 +114,16 @@ export class VendorsController {
     @Query('sortBy') sortBy: string = 'avgRating',
     @Req() req,
     @Query('status') status?: string,
+    @Query('lat') latitude?: string,
+    @Query('lng') longitude?: string,
+    @Query('radius') radius?: string,
   ) {
     const isVerified = this.parseVendorStatus(status);
+    const locationFilter = this.parseLocationFilter(
+      latitude,
+      longitude,
+      radius,
+    );
 
     if (req.user?.role === UserRole.ADMIN) {
       return this.adminService.getAllVendors(
@@ -103,6 +131,7 @@ export class VendorsController {
         parseInt(limit, 10),
         sortBy,
         isVerified,
+        locationFilter,
       );
     }
 
@@ -111,6 +140,7 @@ export class VendorsController {
       parseInt(limit, 10),
       sortBy,
       isVerified,
+      locationFilter,
     );
   }
 
@@ -187,5 +217,59 @@ export class VendorsController {
           'status must be either pending or verified',
         );
     }
+  }
+
+  private parseLocationFilter(
+    latitude?: string,
+    longitude?: string,
+    radius?: string,
+  ): VendorLocationFilter | undefined {
+    if (latitude === undefined && longitude === undefined) {
+      if (radius !== undefined) {
+        throw new BadRequestException(
+          'lat and lng are required when radius is provided',
+        );
+      }
+      return undefined;
+    }
+
+    if (latitude === undefined || longitude === undefined) {
+      throw new BadRequestException('lat and lng must be provided together');
+    }
+    if (!latitude.trim() || !longitude.trim() || (radius && !radius.trim())) {
+      throw new BadRequestException('Location parameters must be numbers');
+    }
+
+    const parsedLatitude = Number(latitude);
+    const parsedLongitude = Number(longitude);
+    const parsedRadius = radius === undefined ? 5000 : Number(radius);
+
+    if (
+      !Number.isFinite(parsedLatitude) ||
+      parsedLatitude < -90 ||
+      parsedLatitude > 90
+    ) {
+      throw new BadRequestException('lat must be a number between -90 and 90');
+    }
+    if (
+      !Number.isFinite(parsedLongitude) ||
+      parsedLongitude < -180 ||
+      parsedLongitude > 180
+    ) {
+      throw new BadRequestException(
+        'lng must be a number between -180 and 180',
+      );
+    }
+    if (!Number.isFinite(parsedRadius) || parsedRadius <= 0) {
+      throw new BadRequestException(
+        'radius must be a positive number in meters',
+      );
+    }
+
+    return {
+      latitude: parsedLatitude,
+      longitude: parsedLongitude,
+      radius: parsedRadius,
+    };
   }
 }

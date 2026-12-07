@@ -70,6 +70,7 @@ describe('VendorsController.findById', () => {
       10,
       'avgRating',
       false,
+      undefined,
     );
     expect(vendorsService.listAll).not.toHaveBeenCalled();
   });
@@ -92,8 +93,45 @@ describe('VendorsController.findById', () => {
       20,
       'avgRating',
       true,
+      undefined,
     );
     expect(adminService.getAllVendors).not.toHaveBeenCalled();
+  });
+
+  it('passes location filter coordinates and radius to the admin list', async () => {
+    await controller.listAll(
+      '0',
+      '10',
+      'avgRating',
+      { user: { role: UserRole.ADMIN } },
+      undefined,
+      '6.5244',
+      '3.3792',
+      '5000',
+    );
+
+    expect(adminService.getAllVendors).toHaveBeenCalledWith(
+      0,
+      10,
+      'avgRating',
+      undefined,
+      { latitude: 6.5244, longitude: 3.3792, radius: 5000 },
+    );
+  });
+
+  it('rejects invalid location filter coordinates', async () => {
+    await expect(
+      controller.listAll(
+        '0',
+        '10',
+        'avgRating',
+        { user: { role: UserRole.ADMIN } },
+        undefined,
+        '95',
+        '3.3792',
+        '5000',
+      ),
+    ).rejects.toThrow('lat must be a number between -90 and 90');
   });
 
   it('rejects unsupported vendor status filters', async () => {

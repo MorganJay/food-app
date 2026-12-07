@@ -15,6 +15,10 @@ import {
   VendorBankAccountDocument,
 } from '../schemas/VendorBankAccount.schema';
 import { Restaurant, RestaurantDocument } from '../schemas/Restaurant.schema';
+import {
+  findVendorIdsByLocation,
+  VendorLocationFilter,
+} from '../vendors/vendor-location-query';
 
 @Injectable()
 export class AdminService {
@@ -107,11 +111,26 @@ export class AdminService {
     limit: number = 20,
     sortBy: string = 'avgRating',
     isVerified?: boolean,
+    locationFilter?: VendorLocationFilter,
   ) {
+    const vendorFilter = {
+      isDeleted: { $ne: true },
+      ...(isVerified !== undefined ? { isVerified } : {}),
+    };
+    const vendorIds = locationFilter
+      ? await findVendorIdsByLocation(
+          this.vendorModel,
+          this.restaurantModel,
+          locationFilter,
+          vendorFilter,
+        )
+      : undefined;
+    if (vendorIds && vendorIds.length === 0) return [];
+
     const vendors = await this.vendorModel
       .find({
-        isDeleted: { $ne: true },
-        ...(isVerified !== undefined ? { isVerified } : {}),
+        ...vendorFilter,
+        ...(vendorIds ? { _id: { $in: vendorIds } } : {}),
       })
       .sort({ [sortBy]: -1 })
       .skip(skip)

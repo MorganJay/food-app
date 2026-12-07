@@ -46,8 +46,8 @@ Authorization: Bearer {{adminToken}}
 
 ###
 
-# Search Nearby Vendors (public)
-GET {{baseUrl}}/vendors/nearby?lat=6.5244&lng=3.3792&radius=5000
+# Filter vendors by location (public, radius in meters)
+GET {{baseUrl}}/vendors?lat=6.5244&lng=3.3792&radius=5000&skip=0&limit=10
 
 ###
 
