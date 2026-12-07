@@ -1,33 +1,53 @@
 ### Vendors API Tests
-### Base URL: http://localhost:3000
+### Base URL: http://localhost:3000/api/v1
 
-@baseUrl = http://localhost:3000
+@baseUrl = http://localhost:3000/api/v1
 @orderId = order_id_here
 @token = vendor_access_token_here
+@adminToken = admin_access_token_here
+@vendorId = vendor_id_here
 
 # List Vendors (public)
-GET {{baseURL}}/vendors?page=1&limit=10
+GET {{baseUrl}}/vendors?skip=0&limit=10
+
+###
+
+# List all vendors with admin details
+GET {{baseUrl}}/vendors?skip=0&limit=10
+Authorization: Bearer {{adminToken}}
 
 ###
 
 # Get Vendor by ID (public)
-GET {{baseURL}}/vendors/vendor_id_here
+GET {{baseUrl}}/vendors/{{vendorId}}
+
+###
+
+# Get Vendor by ID (admin details)
+GET {{baseUrl}}/vendors/{{vendorId}}
+Authorization: Bearer {{adminToken}}
+
+###
+
+# Get all vendor bank accounts (admin only)
+GET {{baseUrl}}/vendors/accounts?vendorId={{vendorId}}
+Authorization: Bearer {{adminToken}}
 
 ###
 
 # Search Nearby Vendors (public)
-GET {{baseURL}}/vendors/nearby?lat=6.5244&lng=3.3792&radius=5000
+GET {{baseUrl}}/vendors/nearby?lat=6.5244&lng=3.3792&radius=5000
 
 ###
 
 # Get Vendor Profile (vendor only)
-GET {{baseURL}}/vendors/profile
+GET {{baseUrl}}/vendors/profile
 Authorization: Bearer {{token}}
 
 ###
 
 # Update Vendor Profile (vendor only)
-PATCH {{baseURL}}/vendors/profile
+PATCH {{baseUrl}}/vendors/profile
 Content-Type: application/json
 Authorization: Bearer {{token}}
 
@@ -41,7 +61,7 @@ Authorization: Bearer {{token}}
 ###
 
 # Request Verification (vendor only)
-POST {{baseURL}}/vendors/request-verification
+POST {{baseUrl}}/vendors/request-verification
 Authorization: Bearer {{token}}
 
 {}
@@ -49,23 +69,23 @@ Authorization: Bearer {{token}}
 ###
 
 # Get Vendor Orders (vendor only)
-GET {{baseURL}}/vendors/orders
+GET {{baseUrl}}/vendors/orders
 Authorization: Bearer {{token}}
 
 ###
 
 # Get Vendor Order Analytics (vendor only)
-GET {{baseURL}}/vendors/orders/analytics?startDate=2024-01-01&endDate=2024-12-31
+GET {{baseUrl}}/vendors/orders/analytics?startDate=2024-01-01&endDate=2024-12-31
 Authorization: Bearer {{token}}
 
 ###
 
 # Mark an accepted order as preparing (vendor only)
-POST {{baseURL}}/vendors/orders/{{orderId}}/preparing
+POST {{baseUrl}}/vendors/orders/{{orderId}}/preparing
 Authorization: Bearer {{token}}
 
 ###
 
 # Book delivery and mark a prepared order ready for pickup (vendor only)
-POST {{baseURL}}/vendors/orders/{{orderId}}/ready-for-pickup
+POST {{baseUrl}}/vendors/orders/{{orderId}}/ready-for-pickup
 Authorization: Bearer {{token}}

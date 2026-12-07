@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 
@@ -65,9 +67,14 @@ export class VendorBankAccountController {
     return this.accountService.findAll(req.user.sub);
   }
 
-  @Get('vendor/:vendorId')
+  @Get()
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth('jwt')
+  @ApiQuery({
+    name: 'vendorId',
+    required: true,
+    description: 'Vendor ID whose bank accounts should be returned',
+  })
   @ApiOperation({
     summary: 'Get all bank accounts for a vendor (admin only)',
     description:
@@ -78,7 +85,7 @@ export class VendorBankAccountController {
     description: 'Vendor bank accounts retrieved successfully.',
     type: [VendorBankAccountResponseDto],
   })
-  async findAllForAdmin(@Param('vendorId') vendorId: string) {
+  async findAllForAdmin(@Query('vendorId') vendorId: string) {
     return this.accountService.findAllByVendorIdForAdmin(vendorId);
   }
 

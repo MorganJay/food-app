@@ -51,7 +51,7 @@ export class VendorsService {
       .lean()
       .exec();
 
-    return vendors.map((vendor) => this.mapVendorResponse(vendor));
+    return this.mapVendorResponses(vendors);
   }
 
   async findById(id: string) {
@@ -61,7 +61,7 @@ export class VendorsService {
 
     const vendor =
       await this.consumerEligibility.assertConsumerVisibleVendor(id);
-    return this.mapVendorResponse(vendor);
+    return (await this.mapVendorResponses([vendor]))[0];
   }
 
   async createVendor(userId: string, createVendor: CreateVendorDto) {
@@ -282,13 +282,51 @@ export class VendorsService {
     };
   }
 
+  private async mapVendorResponses(
+    vendors: any[],
+  ): Promise<VendorResponseDto[]> {
+    if (vendors.length === 0) return [];
+
+    const vendorIds = vendors.map((vendor) => vendor._id.toString());
+    const restaurants = await this.restaurantModel
+      .find({
+        vendorId: { $in: vendorIds },
+        isDeleted: { $ne: true },
+      })
+      .sort({ updatedAt: -1 })
+      .select('vendorId address location')
+      .lean()
+      .exec();
+    const restaurantByVendorId = new Map<string, any>();
+    for (const restaurant of restaurants) {
+      const vendorId = restaurant.vendorId?.toString();
+      if (vendorId && !restaurantByVendorId.has(vendorId)) {
+        restaurantByVendorId.set(vendorId, restaurant);
+      }
+    }
+
+    return vendors.map((vendor) =>
+      this.mapVendorResponse(
+        vendor,
+        false,
+        restaurantByVendorId.get(vendor._id.toString()),
+      ),
+    );
+  }
+
   private mapVendorResponse(
     vendor: any,
     includeNinVerificationStatus = false,
+    restaurant?: any,
   ): VendorResponseDto {
     if (!vendor) {
       return null;
     }
+
+    const location =
+      vendor.location?.coordinates?.length >= 2
+        ? vendor.location
+        : restaurant?.location;
 
     return {
       id: vendor._id?.toString(),
@@ -296,9 +334,9 @@ export class VendorsService {
       description: vendor.description,
       isVerified: vendor.isVerified,
       location: {
-        address: vendor.address,
-        latitude: vendor.location?.coordinates?.[1],
-        longitude: vendor.location?.coordinates?.[0],
+        address: vendor.address ?? restaurant?.address,
+        latitude: location?.coordinates?.[1],
+        longitude: location?.coordinates?.[0],
       },
       image: vendor.image?.secure_url,
       workingDays: vendor.workingDays,

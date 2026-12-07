@@ -4,13 +4,21 @@ import { VendorsController } from './vendors.controller';
 describe('VendorsController.findById', () => {
   const vendorId = '507f1f77bcf86cd799439011';
   let controller: VendorsController;
-  let vendorsService: { findById: jest.Mock };
-  let adminService: { getVendorById: jest.Mock };
+  let vendorsService: { findById: jest.Mock; listAll: jest.Mock };
+  let adminService: { getVendorById: jest.Mock; getAllVendors: jest.Mock };
 
   beforeEach(() => {
-    vendorsService = { findById: jest.fn().mockResolvedValue({ id: vendorId }) };
+    vendorsService = {
+      findById: jest.fn().mockResolvedValue({ id: vendorId }),
+      listAll: jest.fn().mockResolvedValue([{ id: vendorId }]),
+    };
     adminService = {
-      getVendorById: jest.fn().mockResolvedValue({ _id: vendorId, nin: 'full' }),
+      getVendorById: jest
+        .fn()
+        .mockResolvedValue({ _id: vendorId, nin: 'full' }),
+      getAllVendors: jest
+        .fn()
+        .mockResolvedValue([{ _id: vendorId, nin: 'full' }]),
     };
     controller = new VendorsController(
       vendorsService as any,
@@ -42,5 +50,27 @@ describe('VendorsController.findById', () => {
       id: vendorId,
     });
     expect(adminService.getVendorById).not.toHaveBeenCalled();
+  });
+
+  it('returns all vendor details to administrators on the list endpoint', async () => {
+    await expect(
+      controller.listAll('5', '10', 'avgRating', {
+        user: { role: UserRole.ADMIN },
+      }),
+    ).resolves.toEqual([{ _id: vendorId, nin: 'full' }]);
+
+    expect(adminService.getAllVendors).toHaveBeenCalledWith(5, 10, 'avgRating');
+    expect(vendorsService.listAll).not.toHaveBeenCalled();
+  });
+
+  it('keeps the customer list filtered and limited', async () => {
+    await expect(
+      controller.listAll('0', '20', 'avgRating', {
+        user: { role: UserRole.CONSUMER },
+      }),
+    ).resolves.toEqual([{ id: vendorId }]);
+
+    expect(vendorsService.listAll).toHaveBeenCalledWith(0, 20, 'avgRating');
+    expect(adminService.getAllVendors).not.toHaveBeenCalled();
   });
 });

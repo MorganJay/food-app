@@ -102,6 +102,22 @@ export class AdminService {
     return this.enrichVendorResponses(vendors);
   }
 
+  async getAllVendors(
+    skip: number = 0,
+    limit: number = 20,
+    sortBy: string = 'avgRating',
+  ) {
+    const vendors = await this.vendorModel
+      .find({ isDeleted: { $ne: true } })
+      .sort({ [sortBy]: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean()
+      .exec();
+
+    return this.enrichVendorResponses(vendors);
+  }
+
   async getVendorById(vendorId: string) {
     if (!Types.ObjectId.isValid(vendorId)) {
       throw new BadRequestException(`Invalid vendor ID: ${vendorId}`);

@@ -69,7 +69,12 @@ describe('VendorsService', () => {
     };
 
     mockRestaurantModel = {
-      find: jest.fn(),
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      }),
       findOne: jest.fn(),
       create: jest.fn(),
       findById: jest.fn(),
@@ -160,6 +165,46 @@ describe('VendorsService', () => {
         _id: { $in: ['vendor123'] },
       });
     });
+
+    it('uses the linked restaurant location when the vendor has no location', async () => {
+      const vendor = {
+        ...mockVendor,
+        _id: '507f1f77bcf86cd799439011',
+        address: null,
+        location: null,
+      };
+      mockVendorModel.find.mockReturnValueOnce({
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([vendor]),
+      });
+      mockConsumerEligibility.getConsumerVisibleVendorIds.mockResolvedValueOnce(
+        [vendor._id],
+      );
+      mockRestaurantModel.find.mockReturnValueOnce({
+        sort: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([
+          {
+            vendorId: vendor._id,
+            address: '20 Mutairu Onigbanjo St, Lagos',
+            location: { type: 'Point', coordinates: [3.338, 6.506] },
+          },
+        ]),
+      });
+
+      const [result] = await service.listAll();
+
+      expect(result.location).toEqual({
+        address: '20 Mutairu Onigbanjo St, Lagos',
+        latitude: 6.506,
+        longitude: 3.338,
+      });
+    });
   });
 
   describe('findById', () => {
@@ -177,6 +222,38 @@ describe('VendorsService', () => {
       expect(
         mockConsumerEligibility.assertConsumerVisibleVendor,
       ).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
+    });
+
+    it('uses the linked restaurant location when the vendor has no location', async () => {
+      const vendor = {
+        ...mockVendor,
+        _id: '507f1f77bcf86cd799439011',
+        address: null,
+        location: null,
+      };
+      mockConsumerEligibility.assertConsumerVisibleVendor.mockResolvedValueOnce(
+        vendor,
+      );
+      mockRestaurantModel.find.mockReturnValueOnce({
+        sort: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([
+          {
+            vendorId: vendor._id,
+            address: '12 Shoyinka St, Lagos',
+            location: { type: 'Point', coordinates: [3.3381, 6.5065] },
+          },
+        ]),
+      });
+
+      const result = await service.findById(vendor._id);
+
+      expect(result.location).toEqual({
+        address: '12 Shoyinka St, Lagos',
+        latitude: 6.5065,
+        longitude: 3.3381,
+      });
     });
   });
 

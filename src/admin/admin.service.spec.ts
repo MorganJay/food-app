@@ -262,6 +262,64 @@ describe('AdminService user soft deletion', () => {
     });
   });
 
+  it('includes pending vendors and restaurant-backed locations in admin lists', async () => {
+    const vendor = {
+      _id: 'vendor-pending',
+      isVerified: false,
+      location: null,
+      address: null,
+    };
+    const vendorQuery = {
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([vendor]),
+    };
+    const accountModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      }),
+    };
+    const restaurantModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([
+          {
+            vendorId: 'vendor-pending',
+            address: 'Lagos',
+            location: { type: 'Point', coordinates: [3.4, 6.5] },
+          },
+        ]),
+      }),
+    };
+    const vendorModel = { find: jest.fn().mockReturnValue(vendorQuery) };
+    const service = new AdminService(
+      {} as any,
+      vendorModel as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      accountModel as any,
+      restaurantModel as any,
+    );
+
+    const [result] = await service.getAllVendors(0, 10);
+
+    expect(vendorModel.find).toHaveBeenCalledWith({
+      isDeleted: { $ne: true },
+    });
+    expect(result).toMatchObject({
+      isVerified: false,
+      location: { type: 'Point', coordinates: [3.4, 6.5] },
+      address: 'Lagos',
+    });
+  });
+
   it('returns enriched details for an admin vendor-by-ID lookup', async () => {
     const vendor = { _id: '507f1f77bcf86cd799439011', isDeleted: false };
     const vendorModel = {

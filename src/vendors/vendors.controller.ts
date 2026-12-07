@@ -69,7 +69,13 @@ export class VendorsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List all vendors (paginated)' })
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: 'List vendors (paginated)',
+    description:
+      'Customers and unauthenticated callers see consumer-visible vendors. Administrators see all non-deleted vendors with management and payout details.',
+  })
   @ApiQuery({ name: 'skip', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'sortBy', required: false, type: String })
@@ -78,7 +84,16 @@ export class VendorsController {
     @Query('skip') skip: string = '0',
     @Query('limit') limit: string = '20',
     @Query('sortBy') sortBy: string = 'avgRating',
+    @Req() req,
   ) {
+    if (req.user?.role === UserRole.ADMIN) {
+      return this.adminService.getAllVendors(
+        parseInt(skip, 10),
+        parseInt(limit, 10),
+        sortBy,
+      );
+    }
+
     return this.vendorsService.listAll(
       parseInt(skip, 10),
       parseInt(limit, 10),
